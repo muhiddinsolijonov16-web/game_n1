@@ -1,0 +1,109 @@
+namespace Game.Core
+{
+    /// <summary>Qoidalar: yuborish, yetib kelish, chiqib ketish va g'olib.</summary>
+    public static class GameRules
+    {
+        public const int NoWinner = -1;
+
+        /// <summary>O'yinchi shu yo'nalishga askar yubora olishini tekshiradi.</summary>
+        public static bool CanSend(GameState state, GameConfig config, int playerId, int fromId, int toId)
+        {
+            if (!state.IsValidPlayer(playerId)) return false;
+            if (!state.IsValidTerritory(fromId) || !state.IsValidTerritory(toId)) return false;
+
+            Player player = state.Players[playerId];
+            Territory from = state.Territories[fromId];
+            if (player.IsEliminated || config.SoldiersPerSend <= 0) return false;
+            if (player.Soldiers < config.SoldiersPerSend) return false;
+            return from.OwnerId == playerId && from.IsNeighbor(toId);
+        }
+
+        /// <summary>Bitta askarning hududga yetib kelish natijasini qo'llaydi.</summary>
+        public static void ApplyArrival(GameState state, GameConfig config, int attackerId, int toId)
+        {
+            Territory target = state.Territories[toId];
+            if (target.OwnerId == attackerId)
+            {
+                if (target.Hp < config.MaxHp) target.Hp++;
+                return;
+            }
+
+            target.Hp--;
+            if (target.Hp > 0) return;
+
+            int loserId = target.OwnerId;
+            target.OwnerId = attackerId;
+            target.Hp = config.CapturedHp;
+            if (loserId != Territory.Neutral && CountTerritories(state, loserId) == 0)
+                Eliminate(state, loserId);
+        }
+
+        /// <summary>O'yinchini o'yindan chiqaradi va askarlarini o'chiradi.</summary>
+        private static void Eliminate(GameState state, int playerId)
+        {
+            Player player = state.Players[playerId];
+            player.IsEliminated = true;
+            player.Soldiers = 0;
+            state.Soldiers.RemoveAll(soldier => soldier.OwnerId == playerId);
+        }
+
+        /// <summary>O'yinchining hududlari sonini qaytaradi.</summary>
+        public static int CountTerritories(GameState state, int playerId)
+        {
+            int count = 0;
+            foreach (Territory territory in state.Territories)
+                if (territory.OwnerId == playerId) count++;
+            return count;
+        }
+
+        /// <summary>O'yinchi hududlarining jami joni.</summary>
+        public static int TotalHp(GameState state, int playerId)
+        {
+            int total = 0;
+            foreach (Territory territory in state.Territories)
+                if (territory.OwnerId == playerId) total += territory.Hp;
+            return total;
+        }
+
+        /// <summary>Xaritaning necha foizi o'yinchida ekanini qaytaradi.</summary>
+        public static int ControlPercent(GameState state, int playerId)
+        {
+            if (state.Territories.Count == 0) return 0;
+            return CountTerritories(state, playerId) * 100 / state.Territories.Count;
+        }
+
+        /// <summary>O'yinda qolgan o'yinchilar soni.</summary>
+        public static int AliveCount(GameState state)
+        {
+            int count = 0;
+            foreach (Player player in state.Players)
+                if (!player.IsEliminated) count++;
+            return count;
+        }
+
+        /// <summary>Hudud soni, teng bo'lsa jami jon bo'yicha g'olib. Durangda NoWinner.</summary>
+        public static int FindWinner(GameState state)
+        {
+            int winner = NoWinner;
+            int bestCount = -1;
+            int bestHp = -1;
+            foreach (Player player in state.Players)
+            {
+                if (player.IsEliminated) continue;
+                int count = CountTerritories(state, player.Id);
+                int hp = TotalHp(state, player.Id);
+                if (count > bestCount || (count == bestCount && hp > bestHp))
+                {
+                    winner = player.Id;
+                    bestCount = count;
+                    bestHp = hp;
+                }
+                else if (count == bestCount && hp == bestHp)
+                {
+                    winner = NoWinner;
+                }
+            }
+            return winner;
+        }
+    }
+}

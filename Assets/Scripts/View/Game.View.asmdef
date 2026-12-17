@@ -1,0 +1,6 @@
+{
+    "name": "Game.View",
+    "rootNamespace": "Game.View",
+    "references": ["Game.Core"],
+    "autoReferenced": true
+}
