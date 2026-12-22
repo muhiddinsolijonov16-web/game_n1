@@ -424,15 +424,15 @@ MonoBehaviour:
   matchSeconds: 180
   spawnIntervalSeconds: 2
   travelSeconds: 1.5
-  soldiersPerSend: 1
   startHp: 3
   neutralHp: 2
-  maxHp: 5
+  maxCastleHp: 20
   capturedHp: 2
-  sendAllSoldiers: 1
+  keepHp: 1
   soldierSpeed: 2.4
   gapInSoldiers: 2
   humanPlayerId: 0
+  botThinkSeconds: 2
   pickRadius: 1.6
   dropRadius: 2
   arrowThickness: 0.1

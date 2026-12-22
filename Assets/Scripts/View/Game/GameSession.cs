@@ -49,6 +49,10 @@ namespace Game.View
         [Tooltip("Odam o'ynaydigan o'yinchi raqami (qolganlari bot).")]
         [SerializeField] private int humanPlayerId = 0;
 
+        [Header("Bot")]
+        [Tooltip("Bot necha soniyada bir buyruq beradi. Kichik bo'lsa bot kuchliroq.")]
+        [SerializeField] private float botThinkSeconds = 2f;
+
         [Header("Boshqaruv")]
         [Tooltip("Sudrashni boshlash uchun qal'aga qancha yaqin bosish kerak (xarita birligida).")]
         [SerializeField] private float pickRadius = 1.6f;
@@ -84,6 +88,7 @@ namespace Game.View
 
         private GameConfig config;
         private GameSimulation simulation;
+        private BotController bot;
         private MapData map;
         private Camera worldCamera;
 
@@ -156,6 +161,7 @@ namespace Game.View
 
             float dt = Mathf.Min(Time.deltaTime, Mathf.Max(0.01f, maxFrameSeconds));
             simulation.Tick(dt);
+            bot.Update();
 
             SyncTerritories(dt);
 
@@ -260,6 +266,7 @@ namespace Game.View
             }
 
             simulation = new GameSimulation(config, state);
+            bot = new BotController(simulation, config, Mathf.Max(0.1f, botThinkSeconds));
 
             soldierLayer = new SoldierLayer(
                 transform, soldierSize, pathCurvature, soldierSortingOrder,
