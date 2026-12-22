@@ -5,6 +5,14 @@ namespace Game.Core
     {
         public const int NoWinner = -1;
 
+        /// <summary>Qal'adan yuborish mumkin bo'lgan askarlar soni (jon minus qoladigan jon). Yuborib bo'lmasa 0.</summary>
+        public static int SendableCount(GameConfig config, Territory from)
+        {
+            int keep = config.KeepHp < 1 ? 1 : config.KeepHp;
+            int count = from.Hp - keep;
+            return count > 0 ? count : 0;
+        }
+
         /// <summary>O'yinchi shu yo'nalishga askar yubora olishini tekshiradi.</summary>
         public static bool CanSend(GameState state, GameConfig config, int playerId, int fromId, int toId)
         {
@@ -13,9 +21,9 @@ namespace Game.Core
 
             Player player = state.Players[playerId];
             Territory from = state.Territories[fromId];
-            if (player.IsEliminated || config.SoldiersPerSend <= 0) return false;
-            if (player.Soldiers < config.SoldiersPerSend) return false;
-            return from.OwnerId == playerId && from.IsNeighbor(toId);
+            if (player.IsEliminated) return false;
+            if (from.OwnerId != playerId || !from.IsNeighbor(toId)) return false;
+            return SendableCount(config, from) > 0;
         }
 
         /// <summary>Bitta askarning hududga yetib kelish natijasini qo'llaydi.</summary>
@@ -34,16 +42,16 @@ namespace Game.Core
             int loserId = target.OwnerId;
             target.OwnerId = attackerId;
             target.Hp = config.CapturedHp;
+            target.SpawnTicks = 0;
             if (loserId != Territory.Neutral && CountTerritories(state, loserId) == 0)
                 Eliminate(state, loserId);
         }
 
-        /// <summary>O'yinchini o'yindan chiqaradi va askarlarini o'chiradi.</summary>
+        /// <summary>O'yinchini o'yindan chiqaradi va yo'ldagi askarlarini o'chiradi.</summary>
         private static void Eliminate(GameState state, int playerId)
         {
             Player player = state.Players[playerId];
             player.IsEliminated = true;
-            player.Soldiers = 0;
             state.Soldiers.RemoveAll(soldier => soldier.OwnerId == playerId);
         }
 
@@ -56,7 +64,7 @@ namespace Game.Core
             return count;
         }
 
-        /// <summary>O'yinchi hududlarining jami joni.</summary>
+        /// <summary>O'yinchi hududlarining jami joni (= qal'alardagi jami askar).</summary>
         public static int TotalHp(GameState state, int playerId)
         {
             int total = 0;

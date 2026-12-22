@@ -10,6 +10,7 @@ namespace Game.Core
         private readonly int _spawnTicks;
         private readonly int _matchTicks;
         private readonly int _travelTicks;
+        private readonly int _gapTicks;
         private double _accumulator;
 
         public GameState State { get; }
@@ -22,6 +23,22 @@ namespace Game.Core
         /// <summary>O'yin tugagan bo'lsa g'olib raqami, aks holda NoWinner.</summary>
         public int WinnerId => IsOver ? GameRules.FindWinner(State) : GameRules.NoWinner;
 
+        /// <summary>
+        /// Joriy qadam ichida o'tgan ulush (0..1). Ko'rinishda askarlar harakatini
+        /// qadamlar orasida silliq ko'rsatish uchun ishlatiladi (qoidalarga ta'sir qilmaydi).
+        /// </summary>
+        public float TickFraction
+        {
+            get
+            {
+                double step = 1.0 / _config.TicksPerSecond;
+                double fraction = _accumulator / step;
+                if (fraction < 0.0) fraction = 0.0;
+                if (fraction > 1.0) fraction = 1.0;
+                return (float)fraction;
+            }
+        }
+
         /// <summary>Simulyatsiyani sozlama va holat bilan yaratadi.</summary>
         public GameSimulation(GameConfig config, GameState state)
         {
@@ -30,22 +47,33 @@ namespace Game.Core
             _spawnTicks = ToTicks(config.SpawnIntervalSeconds);
             _matchTicks = ToTicks(config.MatchSeconds);
             _travelTicks = ToTicks(config.TravelSeconds);
+            _gapTicks = ComputeGapTicks();
         }
 
-        /// <summary>Buyruq: umumiy zaxiradan qo'shni hududga askar yuboradi.</summary>
+        /// <summary>
+        /// Buyruq: qal'adan qo'shni hududga askar yuboradi. Qal'ada KeepHp qoladi, qolgan jon askar bo'lib chiqadi
+        /// (qal'aning joni shuncha kamayadi). Askarlar bir qatorda ketma-ket chiqadi:
+        /// i-askarning ElapsedTicks qiymati manfiy bilan boshlanadi (hali chiqmagan, kutmoqda).
+        /// </summary>
         public bool SendSoldiers(int playerId, int fromId, int toId)
         {
             if (IsOver || !GameRules.CanSend(State, _config, playerId, fromId, toId)) return false;
 
-            State.Players[playerId].Soldiers -= _config.SoldiersPerSend;
-            for (int i = 0; i < _config.SoldiersPerSend; i++)
+            Territory from = State.Territories[fromId];
+            int count = GameRules.SendableCount(_config, from);
+            if (count <= 0) return false;
+
+            from.Hp -= count;
+            int travelTicks = TravelTicksFor(fromId, toId);
+            for (int i = 0; i < count; i++)
             {
                 State.Soldiers.Add(new SoldierInTransit
                 {
                     OwnerId = playerId,
                     FromId = fromId,
                     ToId = toId,
-                    TotalTicks = _travelTicks
+                    TotalTicks = travelTicks,
+                    ElapsedTicks = -i * _gapTicks
                 });
             }
             return true;
@@ -64,7 +92,7 @@ namespace Game.Core
             }
         }
 
-        /// <summary>Bitta qadam: askar chiqishi va yo'ldagi askarlar harakati.</summary>
+        /// <summary>Bitta qadam: qal'alarda askar chiqishi va yo'ldagi askarlar harakati.</summary>
         public void Step()
         {
             if (IsOver) return;
@@ -73,16 +101,18 @@ namespace Game.Core
             MoveSoldiers();
         }
 
-        /// <summary>Har o'yinchiga o'z vaqtida bitta askar qo'shadi.</summary>
+        /// <summary>Har bir o'yinchi qal'asiga o'z vaqtida +1 jon (askar) qo'shadi. Neytral qal'a va to'la qal'a chiqarmaydi.</summary>
         private void SpawnSoldiers()
         {
-            foreach (Player player in State.Players)
+            foreach (Territory territory in State.Territories)
             {
-                if (player.IsEliminated) continue;
-                player.SpawnTicks++;
-                if (player.SpawnTicks < _spawnTicks) continue;
-                player.SpawnTicks = 0;
-                player.Soldiers++;
+                if (territory.OwnerId == Territory.Neutral) continue;
+                if (!State.IsValidPlayer(territory.OwnerId) || State.Players[territory.OwnerId].IsEliminated) continue;
+
+                territory.SpawnTicks++;
+                if (territory.SpawnTicks < _spawnTicks) continue;
+                territory.SpawnTicks = 0;
+                if (territory.Hp < _config.MaxHp) territory.Hp++;
             }
         }
 
@@ -102,6 +132,33 @@ namespace Game.Core
                 if (State.Players[soldier.OwnerId].IsEliminated) continue;
                 GameRules.ApplyArrival(State, _config, soldier.OwnerId, soldier.ToId);
             }
+        }
+
+        /// <summary>
+        /// Ikki hudud orasidagi yo'l vaqti (qadamlarda). Tezlik berilgan bo'lsa masofaga bog'liq,
+        /// aks holda hamma yo'l uchun bir xil (TravelSeconds).
+        /// </summary>
+        private int TravelTicksFor(int fromId, int toId)
+        {
+            if (_config.SoldierSpeed <= 0f || !State.IsValidTerritory(fromId) || !State.IsValidTerritory(toId))
+            {
+                return _travelTicks;
+            }
+
+            Territory from = State.Territories[fromId];
+            Territory to = State.Territories[toId];
+            double dx = from.X - to.X;
+            double dy = from.Y - to.Y;
+            double distance = Math.Sqrt(dx * dx + dy * dy);
+            return ToTicks((float)(distance / _config.SoldierSpeed));
+        }
+
+        /// <summary>Ketma-ket chiqayotgan askarlar orasidagi qadamlar soni (0 = hammasi bir vaqtda).</summary>
+        private int ComputeGapTicks()
+        {
+            if (_config.SoldierSpeed <= 0f || _config.SendGapDistance <= 0f) return 0;
+            double seconds = _config.SendGapDistance / _config.SoldierSpeed;
+            return Math.Max(1, (int)Math.Round(seconds * _config.TicksPerSecond));
         }
 
         /// <summary>Soniyani qadamlar soniga aylantiradi (kamida 1).</summary>

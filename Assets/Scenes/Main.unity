@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &1750485828
+--- !u!1 &304203844
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,22 +127,22 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1750485830}
-  - component: {fileID: 1750485829}
+  - component: {fileID: 304203846}
+  - component: {fileID: 304203845}
   m_Layer: 0
   m_Name: Game
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &1750485829
+  m_IsActive: 0
+--- !u!114 &304203845
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1750485828}
+  m_GameObject: {fileID: 304203844}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 56b367323bfa9f740954e03efe1a55a1, type: 3}
@@ -157,13 +157,13 @@ MonoBehaviour:
   - {r: 0.93, g: 0.26, b: 0.27, a: 1}
   - {r: 0.23, g: 0.51, b: 0.96, a: 1}
   neutralColor: {r: 0.55, g: 0.58, b: 0.65, a: 1}
---- !u!4 &1750485830
+--- !u!4 &304203846
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1750485828}
+  m_GameObject: {fileID: 304203844}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -172,7 +172,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &2018499079
+--- !u!1 &827346862
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -180,8 +180,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 2018499081}
-  - component: {fileID: 2018499080}
+  - component: {fileID: 827346864}
+  - component: {fileID: 827346863}
+  - component: {fileID: 827346865}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -189,13 +190,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!20 &2018499080
+--- !u!20 &827346863
 Camera:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2018499079}
+  m_GameObject: {fileID: 827346862}
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 2
@@ -240,13 +241,13 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
---- !u!4 &2018499081
+--- !u!4 &827346864
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2018499079}
+  m_GameObject: {fileID: 827346862}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: -10}
@@ -255,9 +256,204 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &827346865
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 827346862}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0955976315dc9e44979a82fa73ba13f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.View::Game.View.MapCameraFitter
+  mapWidth: 9
+  mapHeight: 16
+  mapCenter: {x: 0, y: 0}
+  paddingTop: 1.8
+  paddingBottom: 2
+  paddingSide: 0.3
+  cameraZ: -10
+--- !u!1 &2136596499
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2136596502}
+  - component: {fileID: 2136596501}
+  - component: {fileID: 2136596500}
+  - component: {fileID: 2136596503}
+  m_Layer: 0
+  m_Name: MapRender
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &2136596500
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2136596499}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53fb7045304b7ef488d1bb42e3a5b0bb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.View::Game.View.MapRenderDemo
+  mapView: {fileID: 2136596501}
+  cameraFitter: {fileID: 827346865}
+  seed: 12345
+  randomSeedOnStart: 1
+  startHp: 3
+  neutralHp: 2
+  paintExtraRegions: 1
+  extraRegionChance: 0.5
+  extraMaxHp: 5
+  showOverlay: 1
+  overlayFontScale: 0.022
+--- !u!114 &2136596501
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2136596499}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3438dbcc0d4c7de4c89edbe4c00f2e61, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.View::Game.View.MapView
+  neutralColor: {r: 0.34, g: 0.38, b: 0.46, a: 1}
+  playerColors:
+  - {r: 0.9, g: 0.25, b: 0.3, a: 1}
+  - {r: 0.25, g: 0.55, b: 0.98, a: 1}
+  - {r: 0.25, g: 0.8, b: 0.45, a: 1}
+  heartUsesOwnerColor: 1
+  heartColor: {r: 1, g: 0.3, b: 0.38, a: 1}
+  digitColor: {r: 1, g: 1, b: 1, a: 1}
+  badgeColor: {r: 0.04, g: 0.08, b: 0.17, a: 0.88}
+  forestColor: {r: 0.12, g: 0.36, b: 0.17, a: 1}
+  segmentLength: 0.6
+  warpAmplitude: 0.2
+  warpFrequency: 0.35
+  cornerRound: 0.22
+  coastBoost: 1.2
+  regionGap: 0.07
+  fillCenterBrightness: 0.95
+  fillEdgeBrightness: 0.6
+  oceanSize: {x: 70, y: 50}
+  oceanTopColor: {r: 0.1, g: 0.28, b: 0.55, a: 1}
+  oceanBottomColor: {r: 0.03, g: 0.12, b: 0.3, a: 1}
+  water1Color: {r: 0.09, g: 0.3, b: 0.52, a: 1}
+  water1Expand: 0.95
+  water2Color: {r: 0.15, g: 0.44, b: 0.65, a: 1}
+  water2Expand: 0.5
+  foamColor: {r: 0.8, g: 0.93, b: 0.97, a: 1}
+  foamExpand: 0.14
+  borderThickness: 0.06
+  borderBrightness: 0.35
+  glowThickness: 0.24
+  glowAlpha: 0.22
+  glowWideThickness: 0.75
+  glowWideAlpha: 0.18
+  neutralGlowFactor: 0.45
+  shadowOffsetY: -0.1
+  shadowAlpha: 0.4
+  castleShadowOffsetY: -0.06
+  castleShadowAlpha: 0.35
+  castleSize: 1.35
+  castleOffset: {x: 0, y: 0.32}
+  castleBrightness: 0.55
+  badgeOffset: {x: 0, y: 1.18}
+  badgeHeight: 0.42
+  badgeRimThickness: 0.04
+  heartHeightFactor: 0.7
+  digitHeightFactor: 0.42
+  digitSpacing: 0.12
+  garrisonDotsPerHp: 2
+  dotSize: 0.13
+  dotArcCenter: {x: 0, y: -0.22}
+  dotArcRadii: {x: 0.95, y: 0.36}
+  dotBrightness: 0.65
+  treesPerArea: 0.8
+  maxTreesPerRegion: 28
+  treeSize: 0.34
+  treeEdgeMargin: 0.3
+  treeClearRadii: {x: 1.05, y: 1.5}
+  treeClearOffset: {x: 0, y: 0.45}
+  sortingOrderBase: 0
+  meshMaterialOverride: {fileID: 0}
+--- !u!4 &2136596502
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2136596499}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2136596503
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2136596499}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba7a151f97c9d5a4f95c30b106e4137d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.View::Game.View.GameSession
+  mapView: {fileID: 2136596501}
+  cameraFitter: {fileID: 827346865}
+  seed: 12345
+  randomSeedOnStart: 1
+  ticksPerSecond: 20
+  matchSeconds: 180
+  spawnIntervalSeconds: 2
+  travelSeconds: 1.5
+  soldiersPerSend: 1
+  startHp: 3
+  neutralHp: 2
+  maxHp: 5
+  capturedHp: 2
+  sendAllSoldiers: 1
+  soldierSpeed: 2.4
+  gapInSoldiers: 2
+  humanPlayerId: 0
+  pickRadius: 1.6
+  dropRadius: 2
+  arrowThickness: 0.1
+  arrowHeadSize: 0.5
+  arrowFreeColor: {r: 1, g: 1, b: 1, a: 0.6}
+  arrowInvalidColor: {r: 1, g: 0.3, b: 0.3, a: 0.9}
+  arrowSortingOrder: 20
+  pathCurvature: 0.12
+  soldierSize: 0.34
+  soldierBobHeight: 0.06
+  soldierBobFrequency: 6
+  soldierSortingOrder: 8
+  colorFadeSeconds: 0.35
+  maxFrameSeconds: 0.25
+  showHud: 1
+  hudFontScale: 0.026
+  toastSeconds: 1.2
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 2018499081}
-  - {fileID: 1750485830}
+  - {fileID: 827346864}
+  - {fileID: 304203846}
+  - {fileID: 2136596502}

@@ -1,7 +1,7 @@
 using Game.Core;
 using NUnit.Framework;
 
-/// <summary>Core qoidalari uchun EditMode testlar.</summary>
+/// <summary>Core qoidalari uchun EditMode testlar. Qal'aning joni = undagi askarlar soni.</summary>
 public class GameRulesTests
 {
     private GameConfig _config;
@@ -41,23 +41,23 @@ public class GameRulesTests
         for (int i = 0; i < ticks; i++) _sim.Step();
     }
 
-    /// <summary>Askar belgilangan vaqtda qo'shiladi.</summary>
+    /// <summary>Qal'a joni belgilangan vaqtda +1 bo'ladi.</summary>
     [Test]
     public void SoldierSpawnsOnInterval()
     {
         Run(39);
-        Assert.AreEqual(0, _state.Players[0].Soldiers);
+        Assert.AreEqual(_config.StartHp, _state.Territories[0].Hp);
         Run(1);
-        Assert.AreEqual(1, _state.Players[0].Soldiers);
+        Assert.AreEqual(_config.StartHp + 1, _state.Territories[0].Hp);
     }
 
-    /// <summary>Yuborish zaxirani kamaytiradi, jon yetib borganda o'zgaradi.</summary>
+    /// <summary>Yuborish qal'a jonini kamaytiradi, nishon joni askar yetib borganda o'zgaradi.</summary>
     [Test]
     public void AttackTakesOneHpOnArrival()
     {
-        _state.Players[0].Soldiers = 1;
+        _state.Territories[0].Hp = 2;
         Assert.IsTrue(_sim.SendSoldiers(0, 0, 2));
-        Assert.AreEqual(0, _state.Players[0].Soldiers);
+        Assert.AreEqual(1, _state.Territories[0].Hp);
         Run(29);
         Assert.AreEqual(2, _state.Territories[2].Hp);
         Run(1);
@@ -69,9 +69,8 @@ public class GameRulesTests
     [Test]
     public void TerritoryIsCapturedAtZeroHp()
     {
-        _state.Players[0].Soldiers = 2;
-        _sim.SendSoldiers(0, 0, 2);
-        _sim.SendSoldiers(0, 0, 2);
+        _state.Territories[0].Hp = 3;
+        Assert.IsTrue(_sim.SendSoldiers(0, 0, 2));
         Run(30);
         Assert.AreEqual(0, _state.Territories[2].OwnerId);
         Assert.AreEqual(_config.CapturedHp, _state.Territories[2].Hp);
@@ -82,10 +81,9 @@ public class GameRulesTests
     public void ReinforcementStopsAtMaxHp()
     {
         _state.Territories[2].OwnerId = 0;
-        _state.Territories[2].Hp = 4;
-        _state.Players[0].Soldiers = 2;
-        _sim.SendSoldiers(0, 0, 2);
-        _sim.SendSoldiers(0, 0, 2);
+        _state.Territories[2].Hp = _config.MaxHp - 1;
+        _state.Territories[0].Hp = 3;
+        Assert.IsTrue(_sim.SendSoldiers(0, 0, 2));
         Run(30);
         Assert.AreEqual(_config.MaxHp, _state.Territories[2].Hp);
     }
@@ -94,13 +92,14 @@ public class GameRulesTests
     [Test]
     public void InvalidCommandsAreRejected()
     {
+        _state.Territories[0].Hp = 1;
         Assert.IsFalse(_sim.SendSoldiers(0, 0, 2), "askar yo'q");
-        _state.Players[0].Soldiers = 1;
+        _state.Territories[0].Hp = 3;
         Assert.IsFalse(_sim.SendSoldiers(0, 0, 1), "qo'shni emas");
         Assert.IsFalse(_sim.SendSoldiers(0, 1, 2), "boshqaning hududi");
         Assert.IsFalse(_sim.SendSoldiers(5, 0, 2), "o'yinchi yo'q");
         Assert.IsFalse(_sim.SendSoldiers(0, 0, 9), "hudud yo'q");
-        Assert.AreEqual(1, _state.Players[0].Soldiers);
+        Assert.AreEqual(3, _state.Territories[0].Hp);
     }
 
     /// <summary>Hududsiz qolgan o'yinchi chiqadi va o'yin tugaydi.</summary>
@@ -109,8 +108,7 @@ public class GameRulesTests
     {
         _state.Territories[2].OwnerId = 0;
         _state.Territories[1].Hp = 1;
-        _state.Players[0].Soldiers = 1;
-        _sim.SendSoldiers(0, 2, 1);
+        Assert.IsTrue(_sim.SendSoldiers(0, 2, 1));
         Run(30);
         Assert.IsTrue(_state.Players[1].IsEliminated);
         Assert.IsTrue(_sim.IsOver);

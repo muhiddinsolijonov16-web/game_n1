@@ -1,12 +1,10 @@
 namespace Game.Core
 {
-    /// <summary>Bitta o'yinchi (odam yoki bot).</summary>
+    /// <summary>Bitta o'yinchi (odam yoki bot). Askarlar o'yinchida emas, qal'alarning jonida saqlanadi.</summary>
     public sealed class Player
     {
         public int Id { get; }
         public bool IsBot { get; }
-        public int Soldiers { get; set; }
-        public int SpawnTicks { get; set; }
         public bool IsEliminated { get; set; }
 
         /// <summary>Yangi o'yinchi yaratadi.</summary>
