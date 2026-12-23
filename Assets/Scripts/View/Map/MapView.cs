@@ -43,7 +43,8 @@ namespace Game.View
         {
             new Color(0.90f, 0.25f, 0.30f, 1f), // 0: qizil
             new Color(0.25f, 0.55f, 0.98f, 1f), // 1: ko'k
-            new Color(0.25f, 0.80f, 0.45f, 1f)  // 2: yashil
+            new Color(0.25f, 0.80f, 0.45f, 1f), // 2: yashil
+            new Color(0.95f, 0.78f, 0.15f, 1f)  // 3: sariq
         };
         [SerializeField] private bool heartUsesOwnerColor = true;
         [SerializeField] private Color heartColor = new Color(1f, 0.30f, 0.38f, 1f);
@@ -285,7 +286,7 @@ namespace Game.View
                 return;
             }
 
-            if (ownerIndex >= 0 && (playerColors == null || ownerIndex >= playerColors.Length))
+            if (ownerIndex > 3 && (playerColors == null || ownerIndex >= playerColors.Length))
             {
                 Debug.LogWarning("[MapView] " + ownerIndex + "-o'yinchi uchun rang berilmagan, neytral rang ishlatiladi.");
             }
@@ -368,6 +369,12 @@ namespace Game.View
 
         public Color GetOwnerColor(int ownerIndex)
         {
+            // Sahnada eski 3 ta rang saqlangan bo'lsa ham 4-o'yinchi sariq bo'ladi
+            if (ownerIndex == 3 && (playerColors == null || playerColors.Length <= 3))
+            {
+                return new Color(0.95f, 0.78f, 0.15f, 1f);
+            }
+
             if (ownerIndex < 0 || playerColors == null || ownerIndex >= playerColors.Length)
             {
                 return neutralColor;

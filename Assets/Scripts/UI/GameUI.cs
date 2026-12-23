@@ -35,6 +35,9 @@ public sealed class GameUI : MonoBehaviour
     private Text resultInfo;
     private Text playButtonText;
     private GameObject newGameButton;
+    private GameObject levels;
+    private GameObject nextButton;
+    private Button[] levelButtons;
 
     private RectTransform barRoot;
     private Image[] barParts;
@@ -69,11 +72,11 @@ public sealed class GameUI : MonoBehaviour
 
         int left = Mathf.CeilToInt(session.SecondsLeft);
         timerText.text = string.Format("{0:00}:{1:00}", left / 60, left % 60);
-        soldiersText.text = "Askar: " + session.HumanSoldiers;
+        soldiersText.text = "Level " + session.Level + "\nAskar: " + session.HumanSoldiers;
         toastText.text = session.ToastText;
         UpdateControlBar();
 
-        if (session.IsOver && !menu.activeSelf && !result.activeSelf)
+        if (session.IsOver && !menu.activeSelf && !result.activeSelf && !levels.activeSelf)
         {
             ShowResult();
         }
@@ -88,6 +91,7 @@ public sealed class GameUI : MonoBehaviour
         playButtonText.text = canContinue ? "Davom etish" : "O'ynash";
         newGameButton.SetActive(canContinue);
 
+        levels.SetActive(false);
         menu.SetActive(true);
         result.SetActive(false);
         hud.SetActive(false);
@@ -97,15 +101,39 @@ public sealed class GameUI : MonoBehaviour
     {
         matchStarted = true;
         menu.SetActive(false);
+        levels.SetActive(false);
         result.SetActive(false);
         hud.SetActive(true);
         session.Paused = false;
     }
 
+    /// <summary>Level tanlash ekrani: ochiqlari ko'k, yopiqlari kulrang va bosilmaydi.</summary>
+    private void ShowLevels()
+    {
+        session.Paused = true;
+        for (int i = 0; i < levelButtons.Length; i++)
+        {
+            bool open = LevelProgress.IsUnlocked(i + 1);
+            levelButtons[i].interactable = open;
+            levelButtons[i].targetGraphic.color = open ? ButtonColor : SecondButtonColor;
+        }
+
+        menu.SetActive(false);
+        result.SetActive(false);
+        hud.SetActive(false);
+        levels.SetActive(true);
+    }
+
     private void ShowResult()
     {
         int winner = session.WinnerId;
-        if (winner == session.HumanPlayerId)
+        nextButton.SetActive(session.HumanWon && session.Level < LevelCatalog.LevelCount);
+
+        if (session.HumanEliminated)
+        {
+            resultTitle.text = "MAG'LUBIYAT";
+        }
+        else if (session.HumanWon)
         {
             resultTitle.text = "G'ALABA!";
         }
@@ -126,12 +154,26 @@ public sealed class GameUI : MonoBehaviour
 
     private void OnPlay()
     {
-        if (session.IsOver)
+        // Tugallanmagan o'yin bo'lsa davom etadi, aks holda level tanlanadi
+        if (matchStarted && !session.IsOver)
         {
-            session.NewMatch();
+            ShowGame();
         }
+        else
+        {
+            ShowLevels();
+        }
+    }
 
+    private void OnLevel(int number)
+    {
+        session.StartLevel(number);
         ShowGame();
+    }
+
+    private void OnNextLevel()
+    {
+        OnLevel(session.Level + 1);
     }
 
     private void OnNewGame()
@@ -175,12 +217,23 @@ public sealed class GameUI : MonoBehaviour
             Stretch(barParts[i].rectTransform, new Vector2(start, 0f), new Vector2(end, 1f));
             start = end;
 
-            string name = i == session.HumanPlayerId ? "Siz" : "Raqib";
+            string name = i == session.HumanPlayerId ? "Siz" : BotName(i);
             info += "<color=#" + ColorUtility.ToHtmlStringRGB(Color.Lerp(color, Color.white, 0.3f)) + ">"
                 + name + " " + percent + "%</color>    ";
         }
 
         percentText.text = info.Trim();
+    }
+
+    private static string BotName(int playerId)
+    {
+        switch (playerId)
+        {
+            case 1: return "Ko'k";
+            case 2: return "Yashil";
+            case 3: return "Sariq";
+            default: return "Bot";
+        }
     }
 
     // ------------------------------------------------------------ qurish
@@ -203,6 +256,7 @@ public sealed class GameUI : MonoBehaviour
         BuildHud();
         BuildMenu((RectTransform)canvasObject.transform);
         BuildResult((RectTransform)canvasObject.transform);
+        BuildLevels((RectTransform)canvasObject.transform);
     }
 
     private void BuildHud()
@@ -223,7 +277,7 @@ public sealed class GameUI : MonoBehaviour
         Place(timerText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -55f), new Vector2(300f, 80f));
 
         soldiersText = CreateText(top, "Askar soni", 38, TextAnchor.MiddleLeft);
-        Place(soldiersText.rectTransform, new Vector2(0f, 1f), new Vector2(180f, -55f), new Vector2(300f, 70f));
+        Place(soldiersText.rectTransform, new Vector2(0f, 1f), new Vector2(180f, -55f), new Vector2(300f, 100f));
 
         Button menuButton = CreateButton(top, "Menyu tugmasi", "Menyu", SecondButtonColor, 36, ShowMenu);
         Place((RectTransform)menuButton.transform, new Vector2(1f, 1f), new Vector2(-130f, -55f), new Vector2(210f, 80f));
@@ -262,6 +316,37 @@ public sealed class GameUI : MonoBehaviour
         Button fresh = CreateButton(dim.rectTransform, "Yangi o'yin tugmasi", "Yangi o'yin", SecondButtonColor, 48, OnNewGame);
         Place((RectTransform)fresh.transform, center, new Vector2(0f, -130f), new Vector2(560f, 130f));
         newGameButton = fresh.gameObject;
+
+        Button choose = CreateButton(dim.rectTransform, "Levellar tugmasi", "Levellar", SecondButtonColor, 48, ShowLevels);
+        Place((RectTransform)choose.transform, center, new Vector2(0f, -290f), new Vector2(560f, 130f));
+    }
+
+    private void BuildLevels(RectTransform canvas)
+    {
+        Image dim = CreateImage(canvas, "Level tanlash", DimColor);
+        dim.raycastTarget = true;
+        Stretch(dim.rectTransform, Vector2.zero, Vector2.one);
+        levels = dim.gameObject;
+        Vector2 center = new Vector2(0.5f, 0.5f);
+
+        Text title = CreateText(dim.rectTransform, "Sarlavha", 70, TextAnchor.MiddleCenter);
+        title.text = "LEVEL TANLANG";
+        Place(title.rectTransform, center, new Vector2(0f, 620f), new Vector2(1000f, 120f));
+
+        // 4 ustun, 5 qator = 20 ta tugma
+        levelButtons = new Button[LevelCatalog.LevelCount];
+        for (int i = 0; i < levelButtons.Length; i++)
+        {
+            int number = i + 1;
+            Button button = CreateButton(dim.rectTransform, "Level " + number, number.ToString(), ButtonColor, 64, () => OnLevel(number));
+            var position = new Vector2((i % 4 - 1.5f) * 230f, 420f - (i / 4) * 210f);
+            Place((RectTransform)button.transform, center, position, new Vector2(190f, 170f));
+            levelButtons[i] = button;
+        }
+
+        Button back = CreateButton(dim.rectTransform, "Orqaga tugmasi", "Orqaga", SecondButtonColor, 48, ShowMenu);
+        Place((RectTransform)back.transform, center, new Vector2(0f, -650f), new Vector2(560f, 130f));
+        levels.SetActive(false);
     }
 
     private void BuildResult(RectTransform canvas)
@@ -281,8 +366,12 @@ public sealed class GameUI : MonoBehaviour
         Button again = CreateButton(dim.rectTransform, "Qayta o'ynash tugmasi", "Qayta o'ynash", ButtonColor, 52, OnNewGame);
         Place((RectTransform)again.transform, center, new Vector2(0f, 0f), new Vector2(560f, 140f));
 
-        Button back = CreateButton(dim.rectTransform, "Menyuga tugmasi", "Menyu", SecondButtonColor, 48, ShowMenu);
+        Button back = CreateButton(dim.rectTransform, "Menyuga tugmasi", "Levellar", SecondButtonColor, 48, ShowLevels);
         Place((RectTransform)back.transform, center, new Vector2(0f, -170f), new Vector2(560f, 130f));
+
+        Button next = CreateButton(dim.rectTransform, "Keyingi level tugmasi", "Keyingi level", ButtonColor, 52, OnNextLevel);
+        Place((RectTransform)next.transform, center, new Vector2(0f, -340f), new Vector2(560f, 140f));
+        nextButton = next.gameObject;
     }
 
     // ------------------------------------------------------------ yordamchilar

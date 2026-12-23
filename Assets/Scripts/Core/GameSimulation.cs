@@ -16,7 +16,19 @@ namespace Game.Core
         public GameState State { get; }
 
         public bool IsOver => State.Tick >= _matchTicks
+            || IsHumanEliminated
             || (State.Players.Count > 1 && GameRules.AliveCount(State) <= 1);
+
+        /// <summary>Odam o'yinchi hamma hududini yo'qotdimi (shunda o'yin darhol tugaydi).</summary>
+        public bool IsHumanEliminated
+        {
+            get
+            {
+                foreach (Player player in State.Players)
+                    if (!player.IsBot && player.IsEliminated) return true;
+                return false;
+            }
+        }
 
         public float SecondsLeft => (_matchTicks - State.Tick) / (float)_config.TicksPerSecond;
 

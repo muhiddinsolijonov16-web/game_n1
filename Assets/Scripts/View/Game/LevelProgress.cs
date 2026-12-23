@@ -22,6 +22,13 @@ public static class LevelProgress
         PlayerPrefs.Save();
     }
 
+    // Sinov uchun: hamma levelni ochish
+    public static void UnlockAll()
+    {
+        PlayerPrefs.SetInt(Key, LevelCatalog.LevelCount);
+        PlayerPrefs.Save();
+    }
+
     // Sinov uchun: hammasini boshidan boshlash
     public static void ResetAll()
     {

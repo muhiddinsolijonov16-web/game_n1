@@ -22,7 +22,6 @@ namespace Game.View
 
         [Header("Xarita")]
         [SerializeField] private int seed = 12345;
-        [SerializeField] private bool randomSeedOnStart = true;
 
         [Header("O'yin qoidalari (GameConfig)")]
         [SerializeField] private int ticksPerSecond = 20;
@@ -113,11 +112,25 @@ namespace Game.View
         private int styleFontSize = -1;
 
         private bool externalHud;
+        private int level = 1;
+        private bool resultSaved;
 
         // ------------------------------------------------------------ tashqi UI uchun
 
         /// <summary>true bo'lsa, simulyatsiya, bot va boshqaruv to'xtab turadi (menyu ochiq).</summary>
         public bool Paused { get; set; }
+
+        /// <summary>Hozirgi level raqami (1-20).</summary>
+        public int Level { get { return level; } }
+
+        /// <summary>Odam o'yinchi g'alaba qozondimi.</summary>
+        public bool HumanWon
+        {
+            get { return IsOver && !simulation.IsHumanEliminated && simulation.WinnerId == humanPlayerId; }
+        }
+
+        /// <summary>Odam o'yinchi hamma hududini yo'qotdimi.</summary>
+        public bool HumanEliminated { get { return simulation != null && simulation.IsHumanEliminated; } }
 
         public bool HasMatch { get { return simulation != null; } }
         public bool IsOver { get { return simulation != null && simulation.IsOver; } }
@@ -156,12 +169,18 @@ namespace Game.View
             externalHud = true;
         }
 
-        /// <summary>Yangi xaritada yangi o'yin boshlaydi.</summary>
-        public void NewMatch()
+        /// <summary>Berilgan levelni boshlaydi.</summary>
+        public void StartLevel(int number)
         {
-            seed = randomSeedOnStart ? Random.Range(1, 1000000) : seed + 1;
+            level = Mathf.Clamp(number, 1, LevelCatalog.LevelCount);
             toastUntil = 0f;
             StartMatch();
+        }
+
+        /// <summary>Hozirgi levelni boshidan boshlaydi.</summary>
+        public void NewMatch()
+        {
+            StartLevel(level);
         }
 
         // ------------------------------------------------------------ lifecycle
@@ -196,12 +215,7 @@ namespace Game.View
                 return;
             }
 
-            if (randomSeedOnStart)
-            {
-                seed = Random.Range(1, 1000000);
-            }
-
-            StartMatch();
+            StartLevel(LevelProgress.Unlocked);
         }
 
         private void Update()
@@ -226,6 +240,16 @@ namespace Game.View
             }
 
             SyncTerritories(dt);
+
+            // Yutilgan bo'lsa, keyingi level bir marta ochiladi
+            if (!resultSaved && simulation.IsOver)
+            {
+                resultSaved = true;
+                if (HumanWon)
+                {
+                    LevelProgress.Complete(level);
+                }
+            }
 
             if (soldierLayer != null)
             {
@@ -257,14 +281,21 @@ namespace Game.View
 
         // ------------------------------------------------------------ o'yinni boshlash
 
-        /// <summary>Joriy seed bilan yangi o'yin boshlaydi.</summary>
+        /// <summary>Hozirgi level sozlamalari bilan o'yin boshlaydi.</summary>
         public void StartMatch()
         {
             DisposeLayers();
             simulation = null;
 
             config = BuildConfig();
-            map = MapGenerator.Generate(seed);
+            LevelInfo info = LevelCatalog.Get(level);
+            seed = info.Seed;
+            resultSaved = false;
+            map = MapGenerator.Generate(seed, new MapGenConfig
+            {
+                ForcedTerritoryCount = info.TerritoryCount,
+                PlayerCount = 1 + info.BotCount
+            });
 
             GameState state;
             try
@@ -567,15 +598,14 @@ namespace Game.View
 
             GUI.Label(
                 new Rect(pad, top, fontSize * 9f, lineHeight),
-                "Seed: " + seed,
+                "Level: " + level,
                 centerStyle);
 
             if (GUI.Button(
                 new Rect(pad, top + lineHeight, fontSize * 7.5f, fontSize * 2.2f),
-                "Yangi xarita",
+                "Qaytadan",
                 buttonStyle))
             {
-                seed = randomSeedOnStart ? Random.Range(1, 1000000) : seed + 1;
                 StartMatch();
                 return true;
             }
