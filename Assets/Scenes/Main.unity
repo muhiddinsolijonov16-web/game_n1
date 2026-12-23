@@ -148,15 +148,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 56b367323bfa9f740954e03efe1a55a1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Game.View::Game.View.GameBootstrap
-  spawnInterval: 2
-  maxVisibleSoldiers: 30
-  soldiersPerRow: 10
-  soldierSpacing: 0.35
-  rowSpacing: 0.5
-  playerColors:
-  - {r: 0.93, g: 0.26, b: 0.27, a: 1}
-  - {r: 0.23, g: 0.51, b: 0.96, a: 1}
-  neutralColor: {r: 0.55, g: 0.58, b: 0.65, a: 1}
 --- !u!4 &304203846
 Transform:
   m_ObjectHideFlags: 0
@@ -287,6 +278,7 @@ GameObject:
   - component: {fileID: 2136596501}
   - component: {fileID: 2136596500}
   - component: {fileID: 2136596503}
+  - component: {fileID: 2136596504}
   m_Layer: 0
   m_Name: MapRender
   m_TagString: Untagged
@@ -450,6 +442,19 @@ MonoBehaviour:
   showHud: 1
   hudFontScale: 0.026
   toastSeconds: 1.2
+--- !u!114 &2136596504
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2136596499}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 223f644cda3dce24ba10f86d853eb8ac, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameUI
+  gameTitle: HUDUDLAR JANGI
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

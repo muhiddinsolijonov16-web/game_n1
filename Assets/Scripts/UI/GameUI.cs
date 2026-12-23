@@ -1,0 +1,394 @@
+using System;
+using Game.View;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+/// <summary>
+/// O'yin interfeysi: bosh menyu, tepadagi panel (taymer, askar soni, xarita nazorati) va natija ekrani.
+/// Hamma elementlar kod bilan yaratiladi, qo'lda sozlash kerak emas. GameSession bilan bir obyektda turadi.
+/// </summary>
+[DisallowMultipleComponent]
+[RequireComponent(typeof(GameSession))]
+public sealed class GameUI : MonoBehaviour
+{
+    [SerializeField] private string gameTitle = "HUDUDLAR JANGI";
+
+    private static readonly Color PanelColor = new Color(0.04f, 0.08f, 0.18f, 0.92f);
+    private static readonly Color DimColor = new Color(0.02f, 0.05f, 0.12f, 0.80f);
+    private static readonly Color ButtonColor = new Color(0.20f, 0.55f, 0.95f, 1f);
+    private static readonly Color SecondButtonColor = new Color(0.30f, 0.36f, 0.50f, 1f);
+
+    private GameSession session;
+    private Font font;
+
+    private RectTransform safeRoot;
+    private GameObject hud;
+    private GameObject menu;
+    private GameObject result;
+
+    private Text timerText;
+    private Text soldiersText;
+    private Text toastText;
+    private Text percentText;
+    private Text resultTitle;
+    private Text resultInfo;
+    private Text playButtonText;
+    private GameObject newGameButton;
+
+    private RectTransform barRoot;
+    private Image[] barParts;
+
+    private bool matchStarted;
+    private Rect appliedSafeArea;
+
+    private void Awake()
+    {
+        session = GetComponent<GameSession>();
+        session.UseExternalHud();
+        session.Paused = true;
+        font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+
+        EnsureEventSystem();
+        BuildCanvas();
+    }
+
+    private void Start()
+    {
+        ShowMenu();
+    }
+
+    private void Update()
+    {
+        ApplySafeArea();
+
+        if (!session.HasMatch)
+        {
+            return;
+        }
+
+        int left = Mathf.CeilToInt(session.SecondsLeft);
+        timerText.text = string.Format("{0:00}:{1:00}", left / 60, left % 60);
+        soldiersText.text = "Askar: " + session.HumanSoldiers;
+        toastText.text = session.ToastText;
+        UpdateControlBar();
+
+        if (session.IsOver && !menu.activeSelf && !result.activeSelf)
+        {
+            ShowResult();
+        }
+    }
+
+    // ------------------------------------------------------------ ekranlar
+
+    private void ShowMenu()
+    {
+        session.Paused = true;
+        bool canContinue = matchStarted && !session.IsOver;
+        playButtonText.text = canContinue ? "Davom etish" : "O'ynash";
+        newGameButton.SetActive(canContinue);
+
+        menu.SetActive(true);
+        result.SetActive(false);
+        hud.SetActive(false);
+    }
+
+    private void ShowGame()
+    {
+        matchStarted = true;
+        menu.SetActive(false);
+        result.SetActive(false);
+        hud.SetActive(true);
+        session.Paused = false;
+    }
+
+    private void ShowResult()
+    {
+        int winner = session.WinnerId;
+        if (winner == session.HumanPlayerId)
+        {
+            resultTitle.text = "G'ALABA!";
+        }
+        else if (winner < 0)
+        {
+            resultTitle.text = "DURANG";
+        }
+        else
+        {
+            resultTitle.text = "MAG'LUBIYAT";
+        }
+
+        resultInfo.text = "Sizning hududingiz: " + session.ControlPercent(session.HumanPlayerId) + "%";
+        result.SetActive(true);
+    }
+
+    // ------------------------------------------------------------ tugmalar
+
+    private void OnPlay()
+    {
+        if (session.IsOver)
+        {
+            session.NewMatch();
+        }
+
+        ShowGame();
+    }
+
+    private void OnNewGame()
+    {
+        session.NewMatch();
+        ShowGame();
+    }
+
+    // ------------------------------------------------------------ xarita nazorati chizig'i
+
+    /// <summary>Chiziqda har o'yinchining ulushi o'z rangida, qolgani (neytral) kulrang.</summary>
+    private void UpdateControlBar()
+    {
+        int count = session.PlayerCount;
+        if (barParts == null || barParts.Length != count)
+        {
+            if (barParts != null)
+            {
+                foreach (Image part in barParts)
+                {
+                    Destroy(part.gameObject);
+                }
+            }
+
+            barParts = new Image[count];
+            for (int i = 0; i < count; i++)
+            {
+                barParts[i] = CreateImage(barRoot, "Ulush " + i, Color.white);
+            }
+        }
+
+        float start = 0f;
+        string info = string.Empty;
+        for (int i = 0; i < count; i++)
+        {
+            int percent = session.ControlPercent(i);
+            float end = start + percent / 100f;
+            Color color = session.PlayerColor(i);
+
+            barParts[i].color = color;
+            Stretch(barParts[i].rectTransform, new Vector2(start, 0f), new Vector2(end, 1f));
+            start = end;
+
+            string name = i == session.HumanPlayerId ? "Siz" : "Raqib";
+            info += "<color=#" + ColorUtility.ToHtmlStringRGB(Color.Lerp(color, Color.white, 0.3f)) + ">"
+                + name + " " + percent + "%</color>    ";
+        }
+
+        percentText.text = info.Trim();
+    }
+
+    // ------------------------------------------------------------ qurish
+
+    private void BuildCanvas()
+    {
+        GameObject canvasObject = new GameObject("UI Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        Canvas canvas = canvasObject.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 100;
+
+        CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1080f, 1920f);
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+
+        safeRoot = CreateRect((RectTransform)canvasObject.transform, "Xavfsiz maydon");
+        Stretch(safeRoot, Vector2.zero, Vector2.one);
+
+        BuildHud();
+        BuildMenu((RectTransform)canvasObject.transform);
+        BuildResult((RectTransform)canvasObject.transform);
+    }
+
+    private void BuildHud()
+    {
+        RectTransform root = CreateRect(safeRoot, "HUD");
+        Stretch(root, Vector2.zero, Vector2.one);
+        hud = root.gameObject;
+
+        Image panel = CreateImage(root, "Tepa panel", PanelColor);
+        RectTransform top = panel.rectTransform;
+        top.anchorMin = new Vector2(0f, 1f);
+        top.anchorMax = new Vector2(1f, 1f);
+        top.pivot = new Vector2(0.5f, 1f);
+        top.anchoredPosition = Vector2.zero;
+        top.sizeDelta = new Vector2(0f, 210f);
+
+        timerText = CreateText(top, "Taymer", 64, TextAnchor.MiddleCenter);
+        Place(timerText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -55f), new Vector2(300f, 80f));
+
+        soldiersText = CreateText(top, "Askar soni", 38, TextAnchor.MiddleLeft);
+        Place(soldiersText.rectTransform, new Vector2(0f, 1f), new Vector2(180f, -55f), new Vector2(300f, 70f));
+
+        Button menuButton = CreateButton(top, "Menyu tugmasi", "Menyu", SecondButtonColor, 36, ShowMenu);
+        Place((RectTransform)menuButton.transform, new Vector2(1f, 1f), new Vector2(-130f, -55f), new Vector2(210f, 80f));
+
+        Image bar = CreateImage(top, "Nazorat chizig'i", new Color(0.55f, 0.58f, 0.65f, 1f));
+        barRoot = bar.rectTransform;
+        barRoot.anchorMin = new Vector2(0.04f, 1f);
+        barRoot.anchorMax = new Vector2(0.96f, 1f);
+        barRoot.anchoredPosition = new Vector2(0f, -125f);
+        barRoot.sizeDelta = new Vector2(0f, 26f);
+
+        percentText = CreateText(top, "Foizlar", 30, TextAnchor.MiddleCenter);
+        Place(percentText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -172f), new Vector2(800f, 50f));
+
+        toastText = CreateText(root, "Xabar", 40, TextAnchor.MiddleCenter);
+        toastText.color = new Color(1f, 0.85f, 0.4f, 1f);
+        Place(toastText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 200f), new Vector2(900f, 70f));
+    }
+
+    private void BuildMenu(RectTransform canvas)
+    {
+        Image dim = CreateImage(canvas, "Bosh menyu", DimColor);
+        dim.raycastTarget = true;
+        Stretch(dim.rectTransform, Vector2.zero, Vector2.one);
+        menu = dim.gameObject;
+        Vector2 center = new Vector2(0.5f, 0.5f);
+
+        Text title = CreateText(dim.rectTransform, "Sarlavha", 80, TextAnchor.MiddleCenter);
+        title.text = gameTitle;
+        Place(title.rectTransform, center, new Vector2(0f, 320f), new Vector2(1000f, 140f));
+
+        Button play = CreateButton(dim.rectTransform, "O'ynash tugmasi", "O'ynash", ButtonColor, 56, OnPlay);
+        Place((RectTransform)play.transform, center, new Vector2(0f, 40f), new Vector2(560f, 140f));
+        playButtonText = play.GetComponentInChildren<Text>();
+
+        Button fresh = CreateButton(dim.rectTransform, "Yangi o'yin tugmasi", "Yangi o'yin", SecondButtonColor, 48, OnNewGame);
+        Place((RectTransform)fresh.transform, center, new Vector2(0f, -130f), new Vector2(560f, 130f));
+        newGameButton = fresh.gameObject;
+    }
+
+    private void BuildResult(RectTransform canvas)
+    {
+        Image dim = CreateImage(canvas, "Natija ekrani", DimColor);
+        dim.raycastTarget = true;
+        Stretch(dim.rectTransform, Vector2.zero, Vector2.one);
+        result = dim.gameObject;
+        Vector2 center = new Vector2(0.5f, 0.5f);
+
+        resultTitle = CreateText(dim.rectTransform, "Natija", 100, TextAnchor.MiddleCenter);
+        Place(resultTitle.rectTransform, center, new Vector2(0f, 320f), new Vector2(1000f, 160f));
+
+        resultInfo = CreateText(dim.rectTransform, "Ma'lumot", 44, TextAnchor.MiddleCenter);
+        Place(resultInfo.rectTransform, center, new Vector2(0f, 180f), new Vector2(900f, 80f));
+
+        Button again = CreateButton(dim.rectTransform, "Qayta o'ynash tugmasi", "Qayta o'ynash", ButtonColor, 52, OnNewGame);
+        Place((RectTransform)again.transform, center, new Vector2(0f, 0f), new Vector2(560f, 140f));
+
+        Button back = CreateButton(dim.rectTransform, "Menyuga tugmasi", "Menyu", SecondButtonColor, 48, ShowMenu);
+        Place((RectTransform)back.transform, center, new Vector2(0f, -170f), new Vector2(560f, 130f));
+    }
+
+    // ------------------------------------------------------------ yordamchilar
+
+    /// <summary>Telefonning "o'yiq" joyi (notch) panelni yopib qo'ymasligi uchun.</summary>
+    private void ApplySafeArea()
+    {
+        Rect safe = Screen.safeArea;
+        if (safe == appliedSafeArea || Screen.width <= 0 || Screen.height <= 0)
+        {
+            return;
+        }
+
+        appliedSafeArea = safe;
+        Stretch(
+            safeRoot,
+            new Vector2(safe.xMin / Screen.width, safe.yMin / Screen.height),
+            new Vector2(safe.xMax / Screen.width, safe.yMax / Screen.height));
+    }
+
+    /// <summary>Tugmalar ishlashi uchun EventSystem. Input System o'rnatilgan bo'lsa, uning moduli olinadi.</summary>
+    private static void EnsureEventSystem()
+    {
+        if (EventSystem.current != null || FindAnyObjectByType<EventSystem>() != null)
+        {
+            return;
+        }
+
+        GameObject go = new GameObject("EventSystem", typeof(EventSystem));
+#if ENABLE_INPUT_SYSTEM
+        Type moduleType = Type.GetType("UnityEngine.InputSystem.UI.InputSystemUIInputModule, Unity.InputSystem");
+        if (moduleType != null)
+        {
+            Component module = go.AddComponent(moduleType);
+            var assign = moduleType.GetMethod("AssignDefaultActions");
+            if (assign != null)
+            {
+                assign.Invoke(module, null);
+            }
+
+            return;
+        }
+#endif
+        go.AddComponent<StandaloneInputModule>();
+    }
+
+    private static RectTransform CreateRect(RectTransform parent, string objectName)
+    {
+        GameObject go = new GameObject(objectName, typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        return (RectTransform)go.transform;
+    }
+
+    private static Image CreateImage(RectTransform parent, string objectName, Color color)
+    {
+        Image image = CreateRect(parent, objectName).gameObject.AddComponent<Image>();
+        image.color = color;
+        image.raycastTarget = false;
+        return image;
+    }
+
+    private Text CreateText(RectTransform parent, string objectName, int size, TextAnchor alignment)
+    {
+        Text text = CreateRect(parent, objectName).gameObject.AddComponent<Text>();
+        text.font = font;
+        text.fontSize = size;
+        text.fontStyle = FontStyle.Bold;
+        text.alignment = alignment;
+        text.color = Color.white;
+        text.supportRichText = true;
+        text.horizontalOverflow = HorizontalWrapMode.Overflow;
+        text.verticalOverflow = VerticalWrapMode.Overflow;
+        text.raycastTarget = false;
+        return text;
+    }
+
+    private Button CreateButton(
+        RectTransform parent, string objectName, string label, Color color, int size,
+        UnityEngine.Events.UnityAction onClick)
+    {
+        Image image = CreateImage(parent, objectName, color);
+        image.raycastTarget = true;
+        Button button = image.gameObject.AddComponent<Button>();
+        button.targetGraphic = image;
+        button.onClick.AddListener(onClick);
+
+        Text text = CreateText(image.rectTransform, "Yozuv", size, TextAnchor.MiddleCenter);
+        text.text = label;
+        Stretch(text.rectTransform, Vector2.zero, Vector2.one);
+        return button;
+    }
+
+    private static void Stretch(RectTransform rect, Vector2 anchorMin, Vector2 anchorMax)
+    {
+        rect.anchorMin = anchorMin;
+        rect.anchorMax = anchorMax;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+    }
+
+    private static void Place(RectTransform rect, Vector2 anchor, Vector2 position, Vector2 size)
+    {
+        rect.anchorMin = anchor;
+        rect.anchorMax = anchor;
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = position;
+        rect.sizeDelta = size;
+    }
+}

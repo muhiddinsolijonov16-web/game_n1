@@ -112,6 +112,58 @@ namespace Game.View
         private GUIStyle toastStyle;
         private int styleFontSize = -1;
 
+        private bool externalHud;
+
+        // ------------------------------------------------------------ tashqi UI uchun
+
+        /// <summary>true bo'lsa, simulyatsiya, bot va boshqaruv to'xtab turadi (menyu ochiq).</summary>
+        public bool Paused { get; set; }
+
+        public bool HasMatch { get { return simulation != null; } }
+        public bool IsOver { get { return simulation != null && simulation.IsOver; } }
+        public float SecondsLeft { get { return simulation != null ? Mathf.Max(0f, simulation.SecondsLeft) : 0f; } }
+        public int WinnerId { get { return simulation != null ? simulation.WinnerId : GameRules.NoWinner; } }
+        public int HumanPlayerId { get { return humanPlayerId; } }
+        public int PlayerCount { get { return simulation != null ? simulation.State.Players.Count : 0; } }
+
+        /// <summary>Odam o'yinchining hamma qal'alaridagi jami askar.</summary>
+        public int HumanSoldiers
+        {
+            get { return simulation != null ? GameRules.TotalHp(simulation.State, humanPlayerId) : 0; }
+        }
+
+        /// <summary>Hozir ko'rsatilishi kerak bo'lgan qisqa xabar (yo'q bo'lsa bo'sh).</summary>
+        public string ToastText
+        {
+            get { return Time.unscaledTime < toastUntil ? toastText : string.Empty; }
+        }
+
+        /// <summary>O'yinchining xaritadagi ulushi (foizda).</summary>
+        public int ControlPercent(int playerId)
+        {
+            return simulation != null ? GameRules.ControlPercent(simulation.State, playerId) : 0;
+        }
+
+        /// <summary>O'yinchi rangi (-1 = neytral).</summary>
+        public Color PlayerColor(int playerId)
+        {
+            return ColorOfOwner(playerId);
+        }
+
+        /// <summary>Vaqtinchalik OnGUI yozuvlarini o'chiradi (haqiqiy UI ulanganda).</summary>
+        public void UseExternalHud()
+        {
+            externalHud = true;
+        }
+
+        /// <summary>Yangi xaritada yangi o'yin boshlaydi.</summary>
+        public void NewMatch()
+        {
+            seed = randomSeedOnStart ? Random.Range(1, 1000000) : seed + 1;
+            toastUntil = 0f;
+            StartMatch();
+        }
+
         // ------------------------------------------------------------ lifecycle
 
         private void Start()
@@ -160,8 +212,18 @@ namespace Game.View
             }
 
             float dt = Mathf.Min(Time.deltaTime, Mathf.Max(0.01f, maxFrameSeconds));
-            simulation.Tick(dt);
-            bot.Update();
+            if (Paused)
+            {
+                if (dragController != null && dragController.IsDragging)
+                {
+                    dragController.Cancel();
+                }
+            }
+            else
+            {
+                simulation.Tick(dt);
+                bot.Update();
+            }
 
             SyncTerritories(dt);
 
@@ -464,7 +526,7 @@ namespace Game.View
                 return;
             }
 
-            if (showHud)
+            if (showHud && !externalHud)
             {
                 bool restarted = DrawHud();
                 if (restarted)
@@ -473,7 +535,7 @@ namespace Game.View
                 }
             }
 
-            if (dragController != null && !simulation.IsOver)
+            if (dragController != null && !simulation.IsOver && !Paused)
             {
                 dragController.Handle(Event.current);
             }
