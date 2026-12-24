@@ -335,21 +335,73 @@ public sealed class GameUI : MonoBehaviour
         Stretch(dim.rectTransform, Vector2.zero, Vector2.one);
         menu = dim.gameObject;
         Vector2 center = new Vector2(0.5f, 0.5f);
+        AddBackground(dim.rectTransform, 0.10f);
+        AddGeneral(dim.rectTransform);
 
         Text title = CreateText(dim.rectTransform, "Sarlavha", 80, TextAnchor.MiddleCenter);
         title.text = gameTitle;
-        Place(title.rectTransform, center, new Vector2(0f, 320f), new Vector2(1000f, 140f));
+        title.fontSize = 100;
+        title.color = new Color(1f, 0.82f, 0.28f, 1f);
+        Outline outline = title.gameObject.AddComponent<Outline>();
+        outline.effectColor = new Color(0.05f, 0.05f, 0.10f, 1f);
+        outline.effectDistance = new Vector2(5f, -5f);
+        Place(title.rectTransform, center, new Vector2(0f, 620f), new Vector2(1040f, 260f));
 
-        Button play = CreateButton(dim.rectTransform, "O'ynash tugmasi", "O'ynash", ButtonColor, 56, OnPlay);
-        Place((RectTransform)play.transform, center, new Vector2(0f, 40f), new Vector2(560f, 140f));
+        Button play = CreateButton(dim.rectTransform, "O'ynash tugmasi", "O'ynash", new Color(0.22f, 0.68f, 1f, 1f), 68, OnPlay);
+        Place((RectTransform)play.transform, center, new Vector2(0f, -500f), new Vector2(620f, 170f));
         playButtonText = play.GetComponentInChildren<Text>();
 
         Button fresh = CreateButton(dim.rectTransform, "Yangi o'yin tugmasi", "Yangi o'yin", SecondButtonColor, 48, OnNewGame);
-        Place((RectTransform)fresh.transform, center, new Vector2(0f, -130f), new Vector2(560f, 130f));
+        Place((RectTransform)fresh.transform, center, new Vector2(0f, -670f), new Vector2(560f, 120f));
         newGameButton = fresh.gameObject;
 
         Button choose = CreateButton(dim.rectTransform, "Levellar tugmasi", "Levellar", SecondButtonColor, 48, ShowLevels);
-        Place((RectTransform)choose.transform, center, new Vector2(0f, -290f), new Vector2(560f, 130f));
+        Place((RectTransform)choose.transform, center, new Vector2(0f, -810f), new Vector2(560f, 120f));
+    }
+
+    /// <summary>
+    /// Fon rasmi: Assets/Resources/UI/menu_bg. Rasm bo'lmasa, eski qoramtir fon qoladi.
+    /// shade - yozuvlar o'qilishi uchun rasm ustidan qoraytirish.
+    /// </summary>
+    private static void AddBackground(RectTransform parent, float shade)
+    {
+        Texture2D texture = Resources.Load<Texture2D>("UI/menu_bg");
+        if (texture == null)
+        {
+            return;
+        }
+
+        RectTransform rect = CreateRect(parent, "Fon rasmi");
+        Stretch(rect, Vector2.zero, Vector2.one);
+        RawImage image = rect.gameObject.AddComponent<RawImage>();
+        image.texture = texture;
+        image.raycastTarget = false;
+
+        // ekran qanday bo'lmasin, rasm cho'zilmaydi: ortig'i chetdan chiqib turadi
+        AspectRatioFitter fitter = rect.gameObject.AddComponent<AspectRatioFitter>();
+        fitter.aspectRatio = 9f / 16f;
+        fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+
+        Image cover = CreateImage(parent, "Fon soyasi", new Color(0.01f, 0.03f, 0.08f, shade));
+        cover.raycastTarget = false;
+        Stretch(cover.rectTransform, Vector2.zero, Vector2.one);
+    }
+
+    /// <summary>Menyu o'rtasidagi general: Assets/Resources/UI/general (foni shaffof rasm).</summary>
+    private static void AddGeneral(RectTransform parent)
+    {
+        Texture2D texture = Resources.Load<Texture2D>("UI/general");
+        if (texture == null)
+        {
+            return;
+        }
+
+        RectTransform rect = CreateRect(parent, "General");
+        Place(rect, new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(760f, 860f));
+        Image image = rect.gameObject.AddComponent<Image>();
+        image.sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f));
+        image.preserveAspect = true;
+        image.raycastTarget = false;
     }
 
     private void BuildLevels(RectTransform canvas)
@@ -359,6 +411,7 @@ public sealed class GameUI : MonoBehaviour
         Stretch(dim.rectTransform, Vector2.zero, Vector2.one);
         levels = dim.gameObject;
         Vector2 center = new Vector2(0.5f, 0.5f);
+        AddBackground(dim.rectTransform, 0.60f);
 
         Text title = CreateText(dim.rectTransform, "Sarlavha", 70, TextAnchor.MiddleCenter);
         title.text = "LEVEL TANLANG";
