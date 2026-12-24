@@ -38,6 +38,7 @@ public sealed class GameUI : MonoBehaviour
     private GameObject levels;
     private GameObject nextButton;
     private Button[] levelButtons;
+    private GameObject[] levelLocks;
 
     private RectTransform barRoot;
     private Image[] barParts;
@@ -116,6 +117,12 @@ public sealed class GameUI : MonoBehaviour
             bool open = LevelProgress.IsUnlocked(i + 1);
             levelButtons[i].interactable = open;
             levelButtons[i].targetGraphic.color = open ? ButtonColor : SecondButtonColor;
+            levelLocks[i].SetActive(!open);
+
+            // Yopiq levelda raqam kichrayib, qulf ostiga tushadi
+            Text label = levelButtons[i].transform.Find("Yozuv").GetComponent<Text>();
+            label.fontSize = open ? 64 : 34;
+            label.rectTransform.anchoredPosition = new Vector2(0f, open ? 0f : -55f);
         }
 
         menu.SetActive(false);
@@ -223,6 +230,30 @@ public sealed class GameUI : MonoBehaviour
         }
 
         percentText.text = info.Trim();
+    }
+
+    /// <summary>Qulf rasmi: to'rtburchaklardan yig'iladi, tashqi rasm kerak emas.</summary>
+    private static GameObject CreateLock(RectTransform parent)
+    {
+        Vector2 center = new Vector2(0.5f, 0.5f);
+        Color metal = new Color(0.85f, 0.87f, 0.92f, 1f);
+        Color gold = new Color(1f, 0.78f, 0.20f, 1f);
+        Color hole = new Color(0.20f, 0.15f, 0.05f, 1f);
+
+        RectTransform root = CreateRect(parent, "Qulf");
+        Place(root, center, new Vector2(0f, 12f), new Vector2(100f, 110f));
+
+        // tepadagi halqa: ikki yon va bitta tepa tayoqcha
+        Place(CreateImage(root, "Chap", metal).rectTransform, center, new Vector2(-23f, 25f), new Vector2(12f, 46f));
+        Place(CreateImage(root, "O'ng", metal).rectTransform, center, new Vector2(23f, 25f), new Vector2(12f, 46f));
+        Place(CreateImage(root, "Tepa", metal).rectTransform, center, new Vector2(0f, 46f), new Vector2(58f, 12f));
+
+        // tanasi va kalit teshigi
+        Place(CreateImage(root, "Tana", gold).rectTransform, center, new Vector2(0f, -17f), new Vector2(84f, 62f));
+        Place(CreateImage(root, "Teshik", hole).rectTransform, center, new Vector2(0f, -10f), new Vector2(16f, 16f));
+        Place(CreateImage(root, "Tirqish", hole).rectTransform, center, new Vector2(0f, -25f), new Vector2(8f, 20f));
+
+        return root.gameObject;
     }
 
     private static string BotName(int playerId)
@@ -335,6 +366,7 @@ public sealed class GameUI : MonoBehaviour
 
         // 4 ustun, 5 qator = 20 ta tugma
         levelButtons = new Button[LevelCatalog.LevelCount];
+        levelLocks = new GameObject[LevelCatalog.LevelCount];
         for (int i = 0; i < levelButtons.Length; i++)
         {
             int number = i + 1;
@@ -342,6 +374,7 @@ public sealed class GameUI : MonoBehaviour
             var position = new Vector2((i % 4 - 1.5f) * 230f, 420f - (i / 4) * 210f);
             Place((RectTransform)button.transform, center, position, new Vector2(190f, 170f));
             levelButtons[i] = button;
+            levelLocks[i] = CreateLock((RectTransform)button.transform);
         }
 
         Button back = CreateButton(dim.rectTransform, "Orqaga tugmasi", "Orqaga", SecondButtonColor, 48, ShowMenu);
@@ -418,6 +451,43 @@ public sealed class GameUI : MonoBehaviour
         go.AddComponent<StandaloneInputModule>();
     }
 
+    private static Sprite roundedSprite;
+
+    /// <summary>Yumaloq burchakli sprite'ni kod bilan yasaydi (tashqi rasm kerak emas).</summary>
+    private static Sprite RoundedSprite()
+    {
+        if (roundedSprite != null)
+        {
+            return roundedSprite;
+        }
+
+        const int size = 96;
+        const float radius = 32f;
+        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        texture.wrapMode = TextureWrapMode.Clamp;
+
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float px = x + 0.5f;
+                float py = y + 0.5f;
+                float dx = px - Mathf.Clamp(px, radius, size - radius);
+                float dy = py - Mathf.Clamp(py, radius, size - radius);
+                float alpha = Mathf.Clamp01(radius - Mathf.Sqrt(dx * dx + dy * dy) + 0.5f);
+                // pastdan tepaga yengil yorug'lik
+                float light = Mathf.Lerp(0.82f, 1f, py / size);
+                texture.SetPixel(x, y, new Color(light, light, light, alpha));
+            }
+        }
+
+        texture.Apply();
+        roundedSprite = Sprite.Create(
+            texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect,
+            new Vector4(radius, radius, radius, radius));
+        return roundedSprite;
+    }
+
     private static RectTransform CreateRect(RectTransform parent, string objectName)
     {
         GameObject go = new GameObject(objectName, typeof(RectTransform));
@@ -455,7 +525,14 @@ public sealed class GameUI : MonoBehaviour
         Image image = CreateImage(parent, objectName, color);
         image.raycastTarget = true;
         Button button = image.gameObject.AddComponent<Button>();
+        image.sprite = RoundedSprite();
+        image.type = Image.Type.Sliced;
         button.targetGraphic = image;
+
+        // Tugma ostida soya
+        Shadow shadow = image.gameObject.AddComponent<Shadow>();
+        shadow.effectColor = new Color(0f, 0f, 0f, 0.45f);
+        shadow.effectDistance = new Vector2(0f, -8f);
         button.onClick.AddListener(onClick);
 
         Text text = CreateText(image.rectTransform, "Yozuv", size, TextAnchor.MiddleCenter);

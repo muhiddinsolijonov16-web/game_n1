@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Game.View
 {
     /// <summary>
-    /// Ortografik kamerani xaritaga moslaydi: xarita to'liq ko'rinadi, tepa va pastda UI uchun joy qoladi.
+    /// Qiya (2.5D) kamerani xaritaga moslaydi: xarita to'liq ko'rinadi, tepa va pastda UI uchun joy qoladi.
     /// Ekran nisbati (aspect) o'zgarsa, o'zi qayta moslanadi.
     /// </summary>
     [RequireComponent(typeof(Camera))]
@@ -20,9 +20,6 @@ namespace Game.View
         [Tooltip("Pastda UI uchun (Askar chiqar tugmasi, qoidalar chizig'i).")]
         [SerializeField] private float paddingBottom = 2.0f;
         [SerializeField] private float paddingSide = 0.3f;
-
-        [Header("Kamera")]
-        [SerializeField] private float cameraZ = -10f;
 
         private Camera cam;
         private float lastAspect = -1f;
@@ -62,6 +59,14 @@ namespace Game.View
             Fit();
         }
 
+        /// <summary>Kameraning qiyalik burchagi (gradus). Katta bo'lsa 2.5D kuchliroq.</summary>
+        public const float TiltAngle = 35f;
+
+        /// <summary>Yerda "turgan" rasmlar (baza, daraxt, askar) uchun burilish.</summary>
+        public static readonly Quaternion Billboard = Quaternion.Euler(-TiltAngle, 0f, 0f);
+
+        private const float FieldOfView = 28f;
+
         public void Fit()
         {
             if (cam == null)
@@ -69,31 +74,51 @@ namespace Game.View
                 cam = GetComponent<Camera>();
             }
 
-            if (cam == null)
+            if (cam == null || cam.aspect <= 0.0001f)
             {
                 return;
             }
 
-            float aspect = cam.aspect;
-            if (aspect <= 0.0001f)
+            cam.orthographic = false;
+            cam.fieldOfView = FieldOfView;
+            transform.rotation = Billboard;
+
+            // ekranda xarita egallaydigan qism: tepada UI panel uchun joy qoladi
+            float total = mapHeight + paddingTop + paddingBottom;
+            float low = Mathf.Max(0.02f, paddingBottom / total * 0.3f);
+            float high = 1f - Mathf.Max(0.13f, paddingTop / total);
+
+            float halfW = mapWidth * 0.5f + paddingSide + 0.4f;
+            float halfH = mapHeight * 0.5f + 0.5f;
+            Vector3 target = new Vector3(mapCenter.x, mapCenter.y, 0f);
+            float distance = 40f;
+            float tan = Mathf.Tan(FieldOfView * 0.5f * Mathf.Deg2Rad);
+
+            // bir necha qadamda masofa va markazni moslaymiz
+            for (int step = 0; step < 30; step++)
             {
-                return;
+                transform.position = target - transform.forward * distance;
+
+                Vector2 min = Vector2.one * float.MaxValue;
+                Vector2 max = Vector2.one * float.MinValue;
+                for (int i = 0; i < 4; i++)
+                {
+                    Vector3 corner = new Vector3(
+                        mapCenter.x + (i % 2 == 0 ? -halfW : halfW),
+                        mapCenter.y + (i < 2 ? -halfH : halfH),
+                        0f);
+                    Vector3 view = cam.WorldToViewportPoint(corner);
+                    min = Vector2.Min(min, view);
+                    max = Vector2.Max(max, view);
+                }
+
+                float shift = (min.y + max.y) * 0.5f - (low + high) * 0.5f;
+                target.y += shift * 2f * distance * tan / Mathf.Cos(TiltAngle * Mathf.Deg2Rad);
+                distance *= Mathf.Max(max.x - min.x, (max.y - min.y) / (high - low));
             }
 
-            float totalHeight = mapHeight + paddingTop + paddingBottom;
-            float totalWidth = mapWidth + paddingSide * 2f;
-
-            float sizeByHeight = totalHeight * 0.5f;
-            float sizeByWidth = totalWidth / (2f * aspect);
-
-            cam.orthographic = true;
-            cam.orthographicSize = Mathf.Max(sizeByHeight, sizeByWidth);
-
-            // yuqorida ko'proq joy bo'lsa, kamera xaritaga nisbatan yuqoriga siljiydi
-            float centerY = mapCenter.y + (paddingTop - paddingBottom) * 0.5f;
-            transform.position = new Vector3(mapCenter.x, centerY, cameraZ);
-
-            lastAspect = aspect;
+            transform.position = target - transform.forward * distance;
+            lastAspect = cam.aspect;
         }
     }
 }

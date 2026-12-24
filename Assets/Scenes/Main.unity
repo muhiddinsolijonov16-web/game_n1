@@ -262,8 +262,8 @@ MonoBehaviour:
   mapWidth: 9
   mapHeight: 16
   mapCenter: {x: 0, y: 0}
-  paddingTop: 1.8
-  paddingBottom: 2
+  paddingTop: 2.7
+  paddingBottom: 0.9
   paddingSide: 0.3
   cameraZ: -10
 --- !u!1 &2136596499
@@ -321,49 +321,50 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3438dbcc0d4c7de4c89edbe4c00f2e61, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Game.View::Game.View.MapView
-  neutralColor: {r: 0.34, g: 0.38, b: 0.46, a: 1}
+  neutralColor: {r: 0.56, g: 0.6, b: 0.66, a: 1}
   playerColors:
-  - {r: 0.9, g: 0.25, b: 0.3, a: 1}
-  - {r: 0.25, g: 0.55, b: 0.98, a: 1}
-  - {r: 0.25, g: 0.8, b: 0.45, a: 1}
+  - {r: 0.95, g: 0.2, b: 0.22, a: 1}
+  - {r: 0.12, g: 0.52, b: 1, a: 1}
+  - {r: 0.25, g: 0.82, b: 0.25, a: 1}
+  - {r: 1, g: 0.76, b: 0.08, a: 1}
   heartUsesOwnerColor: 1
   heartColor: {r: 1, g: 0.3, b: 0.38, a: 1}
   digitColor: {r: 1, g: 1, b: 1, a: 1}
   badgeColor: {r: 0.04, g: 0.08, b: 0.17, a: 0.88}
-  forestColor: {r: 0.12, g: 0.36, b: 0.17, a: 1}
+  forestColor: {r: 0.1, g: 0.42, b: 0.18, a: 1}
   segmentLength: 0.6
   warpAmplitude: 0.2
   warpFrequency: 0.35
   cornerRound: 0.22
   coastBoost: 1.2
   regionGap: 0.07
-  fillCenterBrightness: 0.95
-  fillEdgeBrightness: 0.6
+  fillCenterBrightness: 1.12
+  fillEdgeBrightness: 0.88
   oceanSize: {x: 70, y: 50}
   oceanTopColor: {r: 0.1, g: 0.28, b: 0.55, a: 1}
   oceanBottomColor: {r: 0.03, g: 0.12, b: 0.3, a: 1}
-  water1Color: {r: 0.09, g: 0.3, b: 0.52, a: 1}
-  water1Expand: 0.95
-  water2Color: {r: 0.15, g: 0.44, b: 0.65, a: 1}
+  water1Color: {r: 0.14, g: 0.52, b: 0.7, a: 1}
+  water1Expand: 1
+  water2Color: {r: 0.4, g: 0.33, b: 0.27, a: 1}
   water2Expand: 0.5
-  foamColor: {r: 0.8, g: 0.93, b: 0.97, a: 1}
-  foamExpand: 0.14
+  foamColor: {r: 0.34, g: 0.55, b: 0.24, a: 1}
+  foamExpand: 0.3
   borderThickness: 0.06
-  borderBrightness: 0.35
+  borderBrightness: 0.75
   glowThickness: 0.24
-  glowAlpha: 0.22
+  glowAlpha: 0.6
   glowWideThickness: 0.75
   glowWideAlpha: 0.18
   neutralGlowFactor: 0.45
-  shadowOffsetY: -0.1
-  shadowAlpha: 0.4
+  shadowOffsetY: -0.18
+  shadowAlpha: 0.45
   castleShadowOffsetY: -0.06
   castleShadowAlpha: 0.35
-  castleSize: 1.35
+  castleSize: 1.5
   castleOffset: {x: 0, y: 0.32}
-  castleBrightness: 0.55
+  castleBrightness: 0.85
   badgeOffset: {x: 0, y: 1.18}
-  badgeHeight: 0.42
+  badgeHeight: 0.58
   badgeRimThickness: 0.04
   heartHeightFactor: 0.7
   digitHeightFactor: 0.42
@@ -372,10 +373,10 @@ MonoBehaviour:
   dotSize: 0.13
   dotArcCenter: {x: 0, y: -0.22}
   dotArcRadii: {x: 0.95, y: 0.36}
-  dotBrightness: 0.65
-  treesPerArea: 0.8
+  dotBrightness: 0.9
+  treesPerArea: 0.9
   maxTreesPerRegion: 28
-  treeSize: 0.34
+  treeSize: 0.44
   treeEdgeMargin: 0.3
   treeClearRadii: {x: 1.05, y: 1.5}
   treeClearOffset: {x: 0, y: 0.45}
@@ -411,7 +412,6 @@ MonoBehaviour:
   mapView: {fileID: 2136596501}
   cameraFitter: {fileID: 827346865}
   seed: 12345
-  randomSeedOnStart: 1
   ticksPerSecond: 20
   matchSeconds: 180
   spawnIntervalSeconds: 2

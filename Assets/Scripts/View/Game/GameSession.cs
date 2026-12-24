@@ -399,7 +399,7 @@ namespace Game.View
                 MaxHp = Mathf.Max(1, maxCastleHp),
                 CapturedHp = Mathf.Max(1, capturedHp),
                 KeepHp = Mathf.Max(1, keepHp),
-                SoldierSpeed = Mathf.Max(0f, soldierSpeed),
+                SoldierSpeed = Mathf.Max(0f, soldierSpeed) * 0.5f, // askarlar 2 baravar sekin yuradi
                 SendGapDistance = size * (1f + Mathf.Max(0f, gapInSoldiers))
             };
         }

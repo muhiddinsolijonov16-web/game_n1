@@ -230,8 +230,9 @@ namespace Game.View
         /// <summary>IMGUI nuqtasini (yuqoridan pastga) dunyo koordinatasiga o'giradi.</summary>
         private Vector2 ToWorld(Vector2 guiPosition)
         {
-            float depth = Mathf.Abs(camera.transform.position.z);
-            Vector3 world = camera.ScreenToWorldPoint(new Vector3(guiPosition.x, Screen.height - guiPosition.y, depth));
+            // kamera qiya: ekrandagi nuqtadan nur chiqarib, yer tekisligi (z = 0) bilan kesishtiramiz
+            Ray ray = camera.ScreenPointToRay(new Vector3(guiPosition.x, Screen.height - guiPosition.y, 0f));
+            Vector3 world = ray.GetPoint(-ray.origin.z / ray.direction.z);
             return new Vector2(world.x, world.y);
         }
     }

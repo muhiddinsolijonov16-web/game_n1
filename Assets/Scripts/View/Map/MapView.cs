@@ -14,8 +14,10 @@ namespace Game.View
     {
         // chizish tartibi (sortingOrder, pastdan yuqoriga)
         private const int OrderOcean = -20;
-        private const int OrderWater1 = -13;
-        private const int OrderWater2 = -12;
+        private const int OrderWater1 = -16;
+        private const int OrderWater2 = -15;
+        private const int OrderCliffLow = -13;
+        private const int OrderCliffHigh = -12;
         private const int OrderFoam = -11;
         private const int OrderShadow = 0;
         private const int OrderFill = 1;
@@ -99,6 +101,11 @@ namespace Game.View
         [SerializeField] private Vector2 castleOffset = new Vector2(0f, 0.30f);
         [Range(0f, 1f)] [SerializeField] private float castleBrightness = 0.55f;
 
+        [Header("Baza rasmi (Resources/Bases)")]
+        [SerializeField] private float baseArtSize = 2.1f;
+        [Tooltip("Orol qoyasining balandligi (2.5D ko'rinish).")]
+        [SerializeField] private float cliffHeight = 0.45f;
+
         [Header("Jon nishoni (yurak + raqam)")]
         [SerializeField] private Vector2 badgeOffset = new Vector2(0f, 1.18f);
         [SerializeField] private float badgeHeight = 0.42f;
@@ -158,6 +165,7 @@ namespace Game.View
             public readonly SpriteRenderer[] Dots = new SpriteRenderer[MaxDots];
             public Vector2 SitePos;
             public Vector2 CastlePos;
+            public float BaseSize;
             public Vector2 BadgePos;
         }
 
@@ -458,7 +466,18 @@ namespace Game.View
             v.Id = region.Id;
             v.SitePos = site;
             v.CastlePos = site + castleOffset;
-            v.BadgePos = site + badgeOffset;
+            if (BaseSprite(-1) != null)
+            {
+                // baza hududning eng keng joyining o'rtasiga qo'yiladi
+                float room;
+                site = DeepestPoint(ring, out room);
+                v.SitePos = site;
+                v.CastlePos = site;
+                // hudud tor bo'lsa, baza ham kichrayadi
+                v.BaseSize = Mathf.Clamp(room * 1.75f, 1.1f, baseArtSize * 0.82f);
+            }
+            // qiya kamerada nishon baza rasmini yopmasligi uchun biroz balandroq
+            v.BadgePos = site + (BaseSprite(-1) != null ? new Vector2(0f, v.BaseSize * 0.80f) : badgeOffset);
 
             GameObject rootGo = new GameObject("Hudud_" + region.Id);
             rootGo.transform.SetParent(mapRoot.transform, false);
@@ -468,6 +487,7 @@ namespace Game.View
             CreateWaterLayer(v.Root, landRing, water1Expand, water1Color, OrderWater1, "Suv1");
             CreateWaterLayer(v.Root, landRing, water2Expand, water2Color, OrderWater2, "Suv2");
             CreateWaterLayer(v.Root, landRing, foamExpand, foamColor, OrderFoam, "Kopik");
+            CreateCliff(v.Root, landRing);
 
             // soya
             Mesh shadowMesh = CreateFanMesh("HududSoya_" + region.Id, ring, center, false);
@@ -514,14 +534,24 @@ namespace Game.View
             CreateTrees(v, ring);
 
             // qal'a (soya + o'zi)
-            Vector3 castleScale = new Vector3(castleSize, castleSize, 1f);
+            Sprite art = BaseSprite(-1);
+            float size = art != null ? v.BaseSize : castleSize;
+            Vector3 castleScale = new Vector3(size, size, 1f);
             v.CastleShadow = CreateSprite(
-                "QalaSoya", v.Root, sprites.Castle, OrderCastleShadow,
+                "QalaSoya", v.Root, art != null ? art : sprites.Castle, OrderCastleShadow,
                 new Vector3(v.CastlePos.x, v.CastlePos.y + castleShadowOffsetY, 0f), castleScale, 0f);
             v.CastleShadow.color = new Color(0f, 0f, 0f, castleShadowAlpha);
+            if (art != null)
+            {
+                v.CastleShadow.sprite = SoftShadow();
+                v.CastleShadow.color = new Color(0f, 0f, 0f, 0.42f);
+                v.CastleShadow.transform.localPosition = new Vector3(v.CastlePos.x + 0.3f, v.CastlePos.y - 0.45f, 0f);
+                v.CastleShadow.transform.localScale = new Vector3(size * 1.1f, size * 0.7f, 1f);
+            }
             v.Castle = CreateSprite(
-                "Qala", v.Root, sprites.Castle, OrderCastle,
+                "Qala", v.Root, art != null ? art : sprites.Castle, OrderCastle,
                 new Vector3(v.CastlePos.x, v.CastlePos.y, 0f), castleScale, 0f);
+            Stand(v.Castle);
 
             // askar nuqtalari
             for (int i = 0; i < MaxDots; i++)
@@ -542,16 +572,179 @@ namespace Game.View
             {
                 v.Digits[i] = CreateSprite("Raqam_" + i, v.Root, sprites.GetDigit(0), OrderDigit, Vector3.zero, Vector3.one, 0f);
                 v.Digits[i].enabled = false;
+                Stand(v.Digits[i]);
             }
+
+            Stand(v.BadgeRim);
+            Stand(v.BadgePill);
+            Stand(v.BadgeHeart);
 
             visuals[v.Id] = v;
             ApplyColor(v, neutralColor);
             SetHp(v.Id, v.Hp);
         }
 
+        private readonly Sprite[] baseSprites = new Sprite[5];
+
+        /// <summary>-1 = neytral, 0-3 = o'yinchilar. Rasm topilmasa null (eski qal'a chiziladi).</summary>
+        private Sprite BaseSprite(int owner)
+        {
+            int index = owner >= 0 && owner <= 3 ? owner + 1 : 0;
+            if (baseSprites[index] == null)
+            {
+                string file = index == 0 ? "Bases/base_neutral" : "Bases/base_" + (index - 1);
+                Texture2D texture = Resources.Load<Texture2D>(file);
+                if (texture != null)
+                {
+                    baseSprites[index] = Sprite.Create(
+                        texture, new Rect(0f, 0f, texture.width, texture.height),
+                        new Vector2(0.5f, 0.5f), texture.width);
+                }
+            }
+
+            return baseSprites[index];
+        }
+
+        private const float CliffDepth = 1.2f;   // orolning dengizdan balandligi
+
+        /// <summary>
+        /// Qirg'oqdan pastga (dengizga) tushadigan haqiqiy 3D qoya devori. Kamera qiya bo'lgani uchun
+        /// devor hajm bo'lib ko'rinadi. Janubga qaragan tomonlar ko'rinadi, yorug'lik chap tomondan.
+        /// </summary>
+        private void CreateCliff(Transform parent, Vector2[] landRing)
+        {
+            Vector2[] edge = PolygonOffset.Expand(landRing, foamExpand, 3f);
+            int n = edge.Length;
+            if (n < 3)
+            {
+                return;
+            }
+
+            // halqaning aylanish yo'nalishi: tashqi normalni to'g'ri topish uchun
+            float area = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                Vector2 p = edge[i];
+                Vector2 q = edge[(i + 1) % n];
+                area += p.x * q.y - q.x * p.y;
+            }
+
+            float turn = area > 0f ? 1f : -1f;
+
+            // uzoqdagi devorlar avval chiziladi, yaqindagilari ustiga tushadi
+            var order = new List<int>(n);
+            for (int i = 0; i < n; i++)
+            {
+                order.Add(i);
+            }
+
+            order.Sort((x, y) => (edge[y].y + edge[(y + 1) % n].y).CompareTo(edge[x].y + edge[(x + 1) % n].y));
+
+            var vertices = new List<Vector3>();
+            var colors = new List<Color>();
+            var triangles = new List<int>();
+            Color light = new Color(0.56f, 0.47f, 0.36f, 1f);
+            Color dark = new Color(0.20f, 0.16f, 0.15f, 1f);
+            float[] levels = { 0f, 0.12f, 0.55f, 1f };
+
+            foreach (int i in order)
+            {
+                Vector2 p = edge[i];
+                Vector2 q = edge[(i + 1) % n];
+                Vector2 dir = (q - p).normalized;
+                Vector2 normal = new Vector2(dir.y, -dir.x) * turn;
+                float lit = Mathf.Clamp01(0.5f - normal.x * 0.5f);
+                // tosh qatlamlari bir xil ko'rinmasligi uchun kichik farq
+                float noise = 0.85f + 0.3f * Mathf.PerlinNoise(p.x * 3.1f, p.y * 3.1f);
+                Color side = Color.Lerp(dark, light, lit) * noise;
+                side.a = 1f;
+
+                // uch qatlam: tepada o't cheti, o'rtada tosh, pastda suv yonidagi qora tosh
+                Color[] top = { new Color(0.24f, 0.40f, 0.18f, 1f), side, side * 0.75f };
+                Color[] bottom = { new Color(0.20f, 0.32f, 0.15f, 1f), side * 0.80f, side * 0.45f };
+
+                for (int k = 0; k < 3; k++)
+                {
+                    int start = vertices.Count;
+                    float z0 = levels[k] * CliffDepth;
+                    float z1 = levels[k + 1] * CliffDepth;
+                    vertices.Add(new Vector3(p.x, p.y, z0));
+                    vertices.Add(new Vector3(q.x, q.y, z0));
+                    vertices.Add(new Vector3(q.x, q.y, z1));
+                    vertices.Add(new Vector3(p.x, p.y, z1));
+
+                    Color c0 = top[k];
+                    Color c1 = bottom[k];
+                    c0.a = 1f;
+                    c1.a = 1f;
+                    colors.Add(c0);
+                    colors.Add(c0);
+                    colors.Add(c1);
+                    colors.Add(c1);
+
+                    triangles.Add(start);
+                    triangles.Add(start + 1);
+                    triangles.Add(start + 2);
+                    triangles.Add(start);
+                    triangles.Add(start + 2);
+                    triangles.Add(start + 3);
+                }
+            }
+
+            Mesh mesh = new Mesh();
+            mesh.name = "Qoya_Mesh";
+            mesh.SetVertices(vertices);
+            mesh.SetColors(colors);
+            mesh.uv = new Vector2[vertices.Count];
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateBounds();
+            meshes.Add(mesh);
+            CreateMeshObject("Qoya", parent, mesh, plainMaterial, OrderCliffHigh, Vector3.zero);
+        }
+
+        private static Sprite softShadow;
+
+        /// <summary>Yerga tushadigan yumshoq dumaloq soya (narsa yerda turgandek ko'rinadi).</summary>
+        private static Sprite SoftShadow()
+        {
+            if (softShadow == null)
+            {
+                const int size = 64;
+                Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                texture.wrapMode = TextureWrapMode.Clamp;
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float dx = (x + 0.5f) / size * 2f - 1f;
+                        float dy = (y + 0.5f) / size * 2f - 1f;
+                        float alpha = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((1f - Mathf.Sqrt(dx * dx + dy * dy)) * 2f));
+                        texture.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+                    }
+                }
+
+                texture.Apply();
+                softShadow = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size);
+            }
+
+            return softShadow;
+        }
+
         private void CreateWaterLayer(Transform parent, Vector2[] landRing, float expand, Color color, int order, string layerName)
         {
-            Vector2[] outer = PolygonOffset.Expand(landRing, expand, 3f);
+            // dengiz sathidagi halqalar tor bo'ladi: devor tagida ko'pik va biroz sayoz suv
+            if (order == OrderWater1)
+            {
+                expand = foamExpand + 0.40f;
+                color = new Color(0.11f, 0.35f, 0.56f, 1f);
+            }
+            else if (order == OrderWater2)
+            {
+                expand = foamExpand + 0.10f;
+                color = new Color(0.45f, 0.70f, 0.85f, 1f);
+            }
+
+            Vector2[] outer = PolygonOffset.Expand(landRing, expand, 1.5f);
             if (outer.Length < 3)
             {
                 return;
@@ -565,7 +758,9 @@ namespace Game.View
             }
 
             mesh.colors = colors;
-            CreateMeshObject(layerName, parent, mesh, plainMaterial, order, Vector3.zero);
+            // suv qatlamlari dengiz sathida (orolning tagida) yotadi
+            float depth = order == OrderWater1 || order == OrderWater2 ? CliffDepth : 0f;
+            CreateMeshObject(layerName, parent, mesh, plainMaterial, order, new Vector3(0f, 0f, depth));
         }
 
         private void CreateTrees(RegionVisual v, Vector2[] ring)
@@ -598,8 +793,8 @@ namespace Game.View
 
             System.Random rng = new System.Random((data.Seed * 7919) ^ (v.Id * 104729 + 13));
             Vector2 clearCenter = v.SitePos + treeClearOffset;
-            float rx = Mathf.Max(0.01f, treeClearRadii.x);
-            float ry = Mathf.Max(0.01f, treeClearRadii.y);
+            float rx = Mathf.Max(0.01f, treeClearRadii.x) * 1.5f;   // bazaga daraxt tegmasin
+            float ry = Mathf.Max(0.01f, treeClearRadii.y) * 1.25f;
 
             int placed = 0;
             int attempts = 0;
@@ -627,6 +822,13 @@ namespace Game.View
                     "Daraxt", v.Root, sprites.Tree, OrderTrees,
                     new Vector3(pt.x, pt.y + size * 0.45f, 0f), new Vector3(size, size, 1f), 0f);
 
+                Stand(tree);
+
+                // daraxt soyasi yerda yotadi
+                SpriteRenderer shade = CreateSprite(
+                    "DaraxtSoya", v.Root, SoftShadow(), OrderCastleShadow - 2,
+                    new Vector3(pt.x + size * 0.35f, pt.y, 0f), new Vector3(size * 0.95f, size * 0.55f, 1f), 0f);
+                shade.color = new Color(0f, 0f, 0f, 0.35f);
                 v.Trees.Add(tree);
                 v.TreeVariance.Add(0.85f + 0.3f * (float)rng.NextDouble());
                 placed++;
@@ -717,6 +919,66 @@ namespace Game.View
             return renderer;
         }
 
+        /// <summary>
+        /// Ko'pburchak ichida chetlardan eng uzoq nuqta. radius = o'sha nuqtadan chetgacha masofa.
+        /// </summary>
+        private static Vector2 DeepestPoint(Vector2[] ring, out float radius)
+        {
+            Vector2 min = ring[0];
+            Vector2 max = ring[0];
+            for (int i = 1; i < ring.Length; i++)
+            {
+                min = Vector2.Min(min, ring[i]);
+                max = Vector2.Max(max, ring[i]);
+            }
+
+            Vector2 middle = PolygonOffset.Average(ring);
+            Vector2 best = middle;
+            float bestScore = float.MinValue;
+            radius = 0f;
+            const int steps = 32;
+
+            for (int x = 0; x <= steps; x++)
+            {
+                for (int y = 0; y <= steps; y++)
+                {
+                    Vector2 p = new Vector2(
+                        Mathf.Lerp(min.x, max.x, x / (float)steps),
+                        Mathf.Lerp(min.y, max.y, y / (float)steps));
+                    if (!PolygonOffset.Contains(ring, p))
+                    {
+                        continue;
+                    }
+
+                    float nearest = float.MaxValue;
+                    for (int i = 0; i < ring.Length; i++)
+                    {
+                        Vector2 a = ring[i];
+                        Vector2 ab = ring[(i + 1) % ring.Length] - a;
+                        float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(0.000001f, ab.sqrMagnitude));
+                        nearest = Mathf.Min(nearest, (p - a - ab * t).magnitude);
+                    }
+
+                    // teng bo'lsa, hudud markaziga yaqini tanlanadi
+                    float score = nearest - (p - middle).magnitude * 0.15f;
+                    if (score > bestScore)
+                    {
+                        bestScore = score;
+                        best = p;
+                        radius = nearest;
+                    }
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>Rasmni yerdan "turg'azadi": qiya kameraga to'g'ri qaraydi (2.5D).</summary>
+        private static void Stand(SpriteRenderer renderer)
+        {
+            renderer.transform.rotation = MapCameraFitter.Billboard;
+        }
+
         private static void PlaceSliced(SpriteRenderer renderer, Vector2 center, Vector2 size)
         {
             if (renderer == null)
@@ -762,9 +1024,17 @@ namespace Game.View
 
         private void UpdateDots(RegionVisual v)
         {
-            int perHp = Mathf.Max(0, garrisonDotsPerHp);
+            // Baza rasmi ostida nuqtalar ko'rinmaydi, shuning uchun o'chiriladi
+            int perHp = BaseSprite(-1) != null ? 0 : Mathf.Max(0, garrisonDotsPerHp);
             int count = Mathf.Clamp(v.Hp * perHp, 0, MaxDots);
             Vector2 center = v.SitePos + dotArcCenter;
+
+            // askar rasmi bo'lsa, nuqtalar o'rniga baza oldida garnizon turadi (ko'pi 6 ta)
+            Sprite soldier = UnitArt.Soldier(v.OwnerIndex);
+            if (soldier != null)
+            {
+                count = Mathf.Clamp(v.Hp, 0, 6);
+            }
 
             for (int i = 0; i < MaxDots; i++)
             {
@@ -782,6 +1052,18 @@ namespace Game.View
                     r.transform.localPosition = new Vector3(pos.x, pos.y, 0f);
                     r.transform.localScale = new Vector3(dotSize, dotSize, 1f);
                     r.enabled = true;
+
+                    if (soldier != null)
+                    {
+                        float x = count > 1 ? Mathf.Lerp(-0.14f, 0.14f, i / (float)(count - 1)) * (count - 1) : 0f;
+                        float y = -0.82f - (i % 2) * 0.10f;
+                        r.sprite = soldier;
+                        r.color = Color.white;
+                        r.sortingOrder = sortingOrderBase + OrderDots + (i % 2);
+                        r.transform.localPosition = new Vector3(v.CastlePos.x + x, v.CastlePos.y + y, 0f);
+                        r.transform.localScale = new Vector3(0.45f, 0.45f, 1f);
+                        Stand(r);
+                    }
                 }
                 else
                 {
@@ -853,6 +1135,14 @@ namespace Game.View
                 Color castle = Color.Lerp(c, Color.white, castleBrightness);
                 castle.a = 1f;
                 v.Castle.color = castle;
+
+                // Baza rasmi bo'lsa, egasiga mos rangdagisi qo'yiladi
+                Sprite art = BaseSprite(v.OwnerIndex);
+                if (art != null)
+                {
+                    v.Castle.sprite = art;
+                    v.Castle.color = Color.white;
+                }
             }
 
             Color light = Color.Lerp(c, Color.white, 0.35f);
@@ -879,6 +1169,9 @@ namespace Game.View
                     v.Dots[i].color = dot;
                 }
             }
+
+            // rang o'zgarganda garnizon ham yangilanadi
+            UpdateDots(v);
         }
 
         private static Color Scale(Color c, float k)

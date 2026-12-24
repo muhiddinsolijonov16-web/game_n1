@@ -16,7 +16,13 @@ namespace Game.View
         {
             public SpriteRenderer Renderer;
             public bool Seen;
+            public int Phase;   // har askar qadamni har xil kadrdan boshlaydi
         }
+
+        private const float ArtHeight = 0.58f;
+        private const float StepFramesPerSecond = 6f;
+        private const float StepLift = 0.04f;
+        private const float HideRadius = 0.65f;
 
         private readonly GameObject root;
         private readonly Texture2D texture;
@@ -104,12 +110,48 @@ namespace Game.View
                 float progress = Mathf.Clamp01(elapsed / total);
 
                 Vector2 position = PathCurve.Evaluate(from, to, progress, curvature);
-                position.y += Mathf.Abs(Mathf.Sin(progress * bobFrequency * Mathf.PI)) * bobAmplitude;
+                // kadrli yurishda sakrash kerak emas
+                if (UnitArt.Walk(soldier.OwnerId, false) == null)
+                {
+                    position.y += Mathf.Abs(Mathf.Sin(progress * bobFrequency * Mathf.PI)) * bobAmplitude;
+                }
 
                 view.Renderer.transform.localPosition = new Vector3(position.x, position.y, 0f);
 
                 Color color = colorOf != null ? colorOf(soldier.OwnerId) : Color.white;
                 view.Renderer.color = Color.Lerp(color, Color.white, 0.35f);
+
+                // askar rasmi bo'lsa, egasining rangidagisi qo'yiladi
+                Sprite art = UnitArt.Soldier(soldier.OwnerId);
+
+                // yurish kadrlari: sekundiga StepFramesPerSecond marta almashadi
+                Vector2 direction = to - from;
+                Sprite[] frames = UnitArt.Walk(soldier.OwnerId, direction.y > 0f);
+                if (frames != null)
+                {
+                    float walkTime = Time.time * StepFramesPerSecond + view.Phase;
+                    art = frames[Mathf.FloorToInt(walkTime) % frames.Length];
+
+                    // har qadamda biroz ko'tarilib tushadi
+                    position.y += Mathf.Abs(Mathf.Sin(walkTime * Mathf.PI * 0.5f)) * StepLift;
+                    view.Renderer.transform.localPosition = new Vector3(position.x, position.y, 0f);
+                }
+
+                // bino ichidan chiqib, ichiga kirgandek: baza yaqinida askar ko'rinmaydi
+                if ((position - from).sqrMagnitude < HideRadius * HideRadius
+                    || (position - to).sqrMagnitude < HideRadius * HideRadius)
+                {
+                    view.Renderer.enabled = false;
+                }
+
+                // rasm o'ngga qaragan: chapga yurganda aks ettiriladi
+                view.Renderer.flipX = direction.x < 0f;
+                if (art != null)
+                {
+                    view.Renderer.sprite = art;
+                    view.Renderer.color = Color.white;
+                    view.Renderer.transform.localScale = new Vector3(ArtHeight, ArtHeight, 1f);
+                }
             }
 
             removeBuffer.Clear();
@@ -163,12 +205,14 @@ namespace Game.View
             GameObject go = new GameObject("Askar");
             go.transform.SetParent(root.transform, false);
             go.transform.localScale = new Vector3(size, size, 1f);
+            go.transform.rotation = MapCameraFitter.Billboard;
 
             SpriteRenderer renderer = go.AddComponent<SpriteRenderer>();
             renderer.sprite = sprite;
             renderer.sortingOrder = sortingOrder;
 
             SoldierSprite created = new SoldierSprite();
+            created.Phase = active.Count % UnitArt.WalkFrames;
             created.Renderer = renderer;
             return created;
         }
