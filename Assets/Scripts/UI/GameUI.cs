@@ -12,8 +12,6 @@ using UnityEngine.UI;
 [RequireComponent(typeof(GameSession))]
 public sealed class GameUI : MonoBehaviour
 {
-    [SerializeField] private string gameTitle = "HUDUDLAR JANGI";
-
     private static readonly Color PanelColor = new Color(0.04f, 0.08f, 0.18f, 0.92f);
     private static readonly Color DimColor = new Color(0.02f, 0.05f, 0.12f, 0.80f);
     private static readonly Color ButtonColor = new Color(0.20f, 0.55f, 0.95f, 1f);
@@ -33,7 +31,12 @@ public sealed class GameUI : MonoBehaviour
     private GameObject shop;
     private Text shopCoins;
     private readonly Button[] shopButtons = new Button[2];
+    private readonly Text[] shopTexts = new Text[2];
+    private readonly Text[] shopCounts = new Text[2];
     private readonly Button[] weaponButtons = new Button[2];
+    private Button selector;
+    private GameObject selectorMenu;
+    private string selectorArt = "sel_soldier";
     private static readonly string[] WeaponNames = { "Tank", "Raketa" };
 
     private Text timerText;
@@ -42,12 +45,20 @@ public sealed class GameUI : MonoBehaviour
     private Text percentText;
     private Text resultTitle;
     private Text resultInfo;
-    private Text playButtonText;
-    private GameObject newGameButton;
+    private GameObject levelsButton;
+    private GameObject settings;
+    private Text menuCoinText;
+    private Text menuGemText;
     private GameObject levels;
     private GameObject nextButton;
+    private Image resultPanel;
+    private GameObject fireworks;
+    private Text resultReward;
+    private readonly Image[] upgradeCoins = new Image[4];
+    private readonly Image[] shopPriceCoins = new Image[2];
+    private Button againButton;
+    private Button levelsResultButton;
     private Button[] levelButtons;
-    private GameObject[] levelLocks;
 
     private RectTransform barRoot;
     private Image[] barParts;
@@ -99,8 +110,10 @@ public sealed class GameUI : MonoBehaviour
     {
         session.Paused = true;
         bool canContinue = matchStarted && !session.IsOver;
-        playButtonText.text = canContinue ? "Davom etish" : "O'ynash";
-        newGameButton.SetActive(canContinue);
+        levelsButton.SetActive(canContinue);
+        settings.SetActive(false);
+        menuCoinText.text = PlayerProfile.Coins.ToString("N0").Replace(",", " ");
+        menuGemText.text = PlayerPrefs.GetInt("gems", 0).ToString();
 
         levels.SetActive(false);
         profile.SetActive(false);
@@ -112,6 +125,7 @@ public sealed class GameUI : MonoBehaviour
 
     private void ShowGame()
     {
+        selectorMenu.SetActive(false);
         matchStarted = true;
         menu.SetActive(false);
         profile.SetActive(false);
@@ -122,21 +136,21 @@ public sealed class GameUI : MonoBehaviour
         session.Paused = false;
     }
 
-    /// <summary>Level tanlash ekrani: ochiqlari ko'k, yopiqlari kulrang va bosilmaydi.</summary>
+    /// <summary>Level tanlash ekrani: joriy level sariq, yopiqlari qulflangan.</summary>
     private void ShowLevels()
     {
         session.Paused = true;
         for (int i = 0; i < levelButtons.Length; i++)
         {
             bool open = LevelProgress.IsUnlocked(i + 1);
+            bool current = i + 1 == LevelProgress.Unlocked;
             levelButtons[i].interactable = open;
-            levelButtons[i].targetGraphic.color = open ? ButtonColor : SecondButtonColor;
-            levelLocks[i].SetActive(!open);
+            ((Image)levelButtons[i].targetGraphic).sprite =
+                ArtSprite(!open ? "lvl_locked" : current ? "lvl_current" : "lvl_open");
 
-            // Yopiq levelda raqam kichrayib, qulf ostiga tushadi
-            Text label = levelButtons[i].transform.Find("Yozuv").GetComponent<Text>();
-            label.fontSize = open ? 64 : 34;
-            label.rectTransform.anchoredPosition = new Vector2(0f, open ? 0f : -55f);
+            // yopiq plitkada raqam o'rniga qulf ko'rinadi
+            int next = levelButtons[i].transform.GetSiblingIndex() + 1;
+            levelButtons[i].transform.parent.GetChild(next).gameObject.SetActive(open);
         }
 
         menu.SetActive(false);
@@ -167,9 +181,20 @@ public sealed class GameUI : MonoBehaviour
             resultTitle.text = "MAG'LUBIYAT";
         }
 
-        resultInfo.text = "Sizning hududingiz: " + session.ControlPercent(session.HumanPlayerId) + "%"
-            + (session.HumanWon ? "\n+" + PlayerProfile.RewardFor(session.Level) + " tanga" : "");
+        resultInfo.text = "Sizning hududingiz: " + session.ControlPercent(session.HumanPlayerId) + "%";
+        resultReward.gameObject.SetActive(session.HumanWon);
+        resultReward.text = "+" + PlayerProfile.RewardFor(session.Level);
+        // g'alabada oltin oyna, aks holda qizil
+        resultPanel.sprite = ArtSprite(session.HumanWon && !session.HumanEliminated ? "res_win" : "res_lose");
+
+        // "Keyingi level" bo'lmasa, qolgan tugmalar o'rtaga suriladi
+        bool hasNext = nextButton.activeSelf;
+        ((RectTransform)nextButton.transform).anchoredPosition = new Vector2(0f, -60f);
+        ((RectTransform)againButton.transform).anchoredPosition = new Vector2(0f, hasNext ? -215f : -110f);
+        ((RectTransform)levelsResultButton.transform).anchoredPosition = new Vector2(0f, hasNext ? -370f : -280f);
+        ((Image)againButton.targetGraphic).sprite = ArtSprite(hasNext ? "res_blue" : "res_gold");
         result.SetActive(true);
+        fireworks.SetActive(session.HumanWon && !session.HumanEliminated);
     }
 
     // ------------------------------------------------------------ tugmalar
@@ -248,29 +273,6 @@ public sealed class GameUI : MonoBehaviour
     }
 
     /// <summary>Qulf rasmi: to'rtburchaklardan yig'iladi, tashqi rasm kerak emas.</summary>
-    private static GameObject CreateLock(RectTransform parent)
-    {
-        Vector2 center = new Vector2(0.5f, 0.5f);
-        Color metal = new Color(0.85f, 0.87f, 0.92f, 1f);
-        Color gold = new Color(1f, 0.78f, 0.20f, 1f);
-        Color hole = new Color(0.20f, 0.15f, 0.05f, 1f);
-
-        RectTransform root = CreateRect(parent, "Qulf");
-        Place(root, center, new Vector2(0f, 12f), new Vector2(100f, 110f));
-
-        // tepadagi halqa: ikki yon va bitta tepa tayoqcha
-        Place(CreateImage(root, "Chap", metal).rectTransform, center, new Vector2(-23f, 25f), new Vector2(12f, 46f));
-        Place(CreateImage(root, "O'ng", metal).rectTransform, center, new Vector2(23f, 25f), new Vector2(12f, 46f));
-        Place(CreateImage(root, "Tepa", metal).rectTransform, center, new Vector2(0f, 46f), new Vector2(58f, 12f));
-
-        // tanasi va kalit teshigi
-        Place(CreateImage(root, "Tana", gold).rectTransform, center, new Vector2(0f, -17f), new Vector2(84f, 62f));
-        Place(CreateImage(root, "Teshik", hole).rectTransform, center, new Vector2(0f, -10f), new Vector2(16f, 16f));
-        Place(CreateImage(root, "Tirqish", hole).rectTransform, center, new Vector2(0f, -25f), new Vector2(8f, 20f));
-
-        return root.gameObject;
-    }
-
     private static string BotName(int playerId)
     {
         switch (playerId)
@@ -340,62 +342,162 @@ public sealed class GameUI : MonoBehaviour
         percentText = CreateText(top, "Foizlar", 30, TextAnchor.MiddleCenter);
         Place(percentText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -172f), new Vector2(800f, 50f));
 
-        for (int i = 0; i < 2; i++)
-        {
-            var w = (PlayerProfile.Weapon)i;
-            weaponButtons[i] = CreateButton(root, WeaponNames[i], WeaponNames[i], SecondButtonColor, 40, () => session.Select(w));
-            Place((RectTransform)weaponButtons[i].transform, new Vector2(0.5f, 0f), new Vector2(i * 440f - 220f, 90f), new Vector2(400f, 110f));
-        }
+        BuildSelector(root);
 
         toastText = CreateText(root, "Xabar", 40, TextAnchor.MiddleCenter);
         toastText.color = new Color(1f, 0.85f, 0.4f, 1f);
-        Place(toastText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 200f), new Vector2(900f, 70f));
+        Place(toastText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 500f), new Vector2(1000f, 70f));
+    }
+
+    // Pastdagi tanlash doirasi: bosilsa askar, tank va raketa chiqadi
+    private void BuildSelector(RectTransform root)
+    {
+        selector = RoundButton(root, "Tanlash", "sel_soldier", new Vector2(0f, 140f), 220f,
+            () => selectorMenu.SetActive(!selectorMenu.activeSelf));
+
+        RectTransform menuRoot = CreateRect(root, "Tanlovlar");
+        Stretch(menuRoot, Vector2.zero, Vector2.one);
+        selectorMenu = menuRoot.gameObject;
+
+        RoundButton(menuRoot, "Askar", "sel_soldier", new Vector2(-230f, 360f), 180f, () =>
+        {
+            session.Disarm();
+            selectorMenu.SetActive(false);
+        });
+
+        for (int i = 0; i < 2; i++)
+        {
+            var w = (PlayerProfile.Weapon)i;
+            weaponButtons[i] = RoundButton(menuRoot, WeaponNames[i], i == 0 ? "sel_tank" : "sel_rocket",
+                new Vector2(i * 230f, 360f), 180f, () =>
+                {
+                    if (session.Armed != w) session.ToggleArmed(w);
+                    selectorMenu.SetActive(false);
+                });
+            // belgini to'g'ridan-to'g'ri nishonga sudrash ham mumkin
+            weaponButtons[i].gameObject.AddComponent<WeaponDrag>().Init(session, w);
+        }
+
+        selectorMenu.SetActive(false);
+    }
+
+    private Button RoundButton(
+        RectTransform parent, string name, string art, Vector2 position, float size,
+        UnityEngine.Events.UnityAction onClick)
+    {
+        Button button = ArtButton(parent, art, new Vector2(0.5f, 0f), position, size, onClick);
+        button.name = name;
+        return button;
     }
 
     private void BuildMenu(RectTransform canvas)
     {
-        Image dim = CreateImage(canvas, "Bosh menyu", DimColor);
+        Image back = CreateImage(canvas, "Bosh menyu", new Color(0.02f, 0.14f, 0.40f, 1f));
+        back.raycastTarget = true;
+        Stretch(back.rectTransform, Vector2.zero, Vector2.one);
+        menu = back.gameObject;
+        AddBackground(back.rectTransform, 0f, "UI/main_bg");
+
+        // tugmalar telefonning o'yig'i va pastki chizig'i ostida qolmasin
+        RectTransform area = CreateRect(back.rectTransform, "Menyu maydoni");
+        Rect safe = Screen.safeArea;
+        Stretch(area,
+            new Vector2(safe.xMin / Screen.width, safe.yMin / Screen.height),
+            new Vector2(safe.xMax / Screen.width, safe.yMax / Screen.height));
+
+        BuildTopBar(area);
+
+        Vector2 bottom = new Vector2(0.5f, 0f);
+        ArtButton(area, "btn_play", bottom, new Vector2(0f, 340f), 760f, OnPlay);
+        ArtButton(area, "btn_lab", bottom, new Vector2(-180f, 125f), 330f, ShowProfile);
+        ArtButton(area, "btn_shop", bottom, new Vector2(180f, 125f), 320f, ShowShop);
+
+        // o'yin to'xtatilgan bo'lsa, level tanlashga qaytish
+        Button choose = CreateButton(area, "Levellar tugmasi", "Levellar", SecondButtonColor, 40, ShowLevels);
+        Place((RectTransform)choose.transform, bottom, new Vector2(0f, 500f), new Vector2(300f, 80f));
+        levelsButton = choose.gameObject;
+
+        BuildSettings(area);
+    }
+
+    // Tepadagi panel: tanga, olmos va sozlamalar
+    private void BuildTopBar(RectTransform area)
+    {
+        Vector2 top = new Vector2(0.5f, 1f);
+
+        Button coin = ArtButton(area, "top_coin", top, new Vector2(-300f, -100f), 320f, ShowShop);
+        menuCoinText = BarText(coin, new Vector2(0f, 0f));
+
+        Button gem = ArtButton(area, "top_gem", top, new Vector2(60f, -100f), 314f, ShowShop);
+        menuGemText = BarText(gem, new Vector2(7f, 0f));
+
+        ArtButton(area, "top_gear", top, new Vector2(440f, -100f), 120f, () => settings.SetActive(true));
+    }
+
+    private Text BarText(Button owner, Vector2 offset)
+    {
+        Text text = CreateText((RectTransform)owner.transform, "Yozuv", 40, TextAnchor.MiddleCenter);
+        Place(text.rectTransform, new Vector2(0.5f, 0.5f), offset, new Vector2(140f, 60f));
+        return text;
+    }
+
+    // Rasmli tugma: Assets/Resources/UI/<nom>. Balandlik rasm nisbatidan olinadi
+    private Button ArtButton(
+        RectTransform parent, string art, Vector2 anchor, Vector2 position, float width,
+        UnityEngine.Events.UnityAction onClick)
+    {
+        Image image = CreateImage(parent, art, Color.white);
+        image.raycastTarget = true;
+        float ratio = 0.4f;
+        Texture2D texture = Resources.Load<Texture2D>("UI/" + art);
+        if (texture != null)
+        {
+            image.sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f));
+            ratio = (float)texture.height / texture.width;
+        }
+
+        Place(image.rectTransform, anchor, position, new Vector2(width, width * ratio));
+        Button button = image.gameObject.AddComponent<Button>();
+        button.targetGraphic = image;
+        button.onClick.AddListener(onClick);
+        return button;
+    }
+
+    // Sozlamalar oynasi: hozircha faqat ovoz
+    private void BuildSettings(RectTransform area)
+    {
+        Image dim = CreateImage(area, "Sozlamalar", DimColor);
         dim.raycastTarget = true;
         Stretch(dim.rectTransform, Vector2.zero, Vector2.one);
-        menu = dim.gameObject;
+        settings = dim.gameObject;
         Vector2 center = new Vector2(0.5f, 0.5f);
-        AddBackground(dim.rectTransform, 0.10f);
-        AddGeneral(dim.rectTransform);
+        AudioListener.volume = PlayerPrefs.GetInt("sound", 1);
 
-        Text title = CreateText(dim.rectTransform, "Sarlavha", 80, TextAnchor.MiddleCenter);
-        title.text = gameTitle;
-        title.fontSize = 100;
-        title.color = new Color(1f, 0.82f, 0.28f, 1f);
-        Outline outline = title.gameObject.AddComponent<Outline>();
-        outline.effectColor = new Color(0.05f, 0.05f, 0.10f, 1f);
-        outline.effectDistance = new Vector2(5f, -5f);
-        Place(title.rectTransform, center, new Vector2(0f, 620f), new Vector2(1040f, 260f));
+        Text label = null;
+        Button sound = CreateButton(dim.rectTransform, "Ovoz tugmasi", "", ButtonColor, 48, () =>
+        {
+            int on = 1 - PlayerPrefs.GetInt("sound", 1);
+            PlayerPrefs.SetInt("sound", on);
+            PlayerPrefs.Save();
+            AudioListener.volume = on;
+            label.text = on == 1 ? "Ovoz: yoqilgan" : "Ovoz: o'chirilgan";
+        });
+        Place((RectTransform)sound.transform, center, new Vector2(0f, 80f), new Vector2(620f, 140f));
+        label = sound.GetComponentInChildren<Text>();
+        label.text = AudioListener.volume > 0f ? "Ovoz: yoqilgan" : "Ovoz: o'chirilgan";
 
-        Button play = CreateButton(dim.rectTransform, "O'ynash tugmasi", "O'ynash", new Color(0.22f, 0.68f, 1f, 1f), 68, OnPlay);
-        Place((RectTransform)play.transform, center, new Vector2(0f, -500f), new Vector2(620f, 170f));
-        playButtonText = play.GetComponentInChildren<Text>();
-
-        Button fresh = CreateButton(dim.rectTransform, "Yangi o'yin tugmasi", "Yangi o'yin", SecondButtonColor, 48, OnNewGame);
-        Place((RectTransform)fresh.transform, center, new Vector2(0f, -670f), new Vector2(560f, 120f));
-        newGameButton = fresh.gameObject;
-
-        Button choose = CreateButton(dim.rectTransform, "Levellar tugmasi", "Levellar", SecondButtonColor, 48, ShowLevels);
-        Place((RectTransform)choose.transform, center, new Vector2(-350f, -810f), new Vector2(320f, 120f));
-
-        Button me = CreateButton(dim.rectTransform, "Laboratoriya tugmasi", "Laboratoriya", SecondButtonColor, 40, ShowProfile);
-        Place((RectTransform)me.transform, center, new Vector2(0f, -810f), new Vector2(320f, 120f));
-
-        Button market = CreateButton(dim.rectTransform, "Shop tugmasi", "Shop", SecondButtonColor, 48, ShowShop);
-        Place((RectTransform)market.transform, center, new Vector2(350f, -810f), new Vector2(320f, 120f));
+        Button close = CreateButton(dim.rectTransform, "Yopish tugmasi", "Yopish", SecondButtonColor, 48, () => settings.SetActive(false));
+        Place((RectTransform)close.transform, center, new Vector2(0f, -100f), new Vector2(620f, 130f));
+        settings.SetActive(false);
     }
 
     /// <summary>
     /// Fon rasmi: Assets/Resources/UI/menu_bg. Rasm bo'lmasa, eski qoramtir fon qoladi.
     /// shade - yozuvlar o'qilishi uchun rasm ustidan qoraytirish.
     /// </summary>
-    private static void AddBackground(RectTransform parent, float shade)
+    private static void AddBackground(RectTransform parent, float shade, string path = "UI/menu_bg")
     {
-        Texture2D texture = Resources.Load<Texture2D>("UI/menu_bg");
+        Texture2D texture = Resources.Load<Texture2D>(path);
         if (texture == null)
         {
             return;
@@ -417,51 +519,36 @@ public sealed class GameUI : MonoBehaviour
         Stretch(cover.rectTransform, Vector2.zero, Vector2.one);
     }
 
-    /// <summary>Menyu o'rtasidagi general: Assets/Resources/UI/general (foni shaffof rasm).</summary>
-    private static void AddGeneral(RectTransform parent)
+    private static Sprite ArtSprite(string art)
     {
-        Texture2D texture = Resources.Load<Texture2D>("UI/general");
-        if (texture == null)
-        {
-            return;
-        }
-
-        RectTransform rect = CreateRect(parent, "General");
-        Place(rect, new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(760f, 860f));
-        Image image = rect.gameObject.AddComponent<Image>();
-        image.sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f));
-        image.preserveAspect = true;
-        image.raycastTarget = false;
+        Texture2D texture = Resources.Load<Texture2D>("UI/" + art);
+        return texture == null
+            ? null
+            : Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f));
     }
 
     private void BuildLevels(RectTransform canvas)
     {
-        Image dim = CreateImage(canvas, "Level tanlash", DimColor);
-        dim.raycastTarget = true;
-        Stretch(dim.rectTransform, Vector2.zero, Vector2.one);
-        levels = dim.gameObject;
-        Vector2 center = new Vector2(0.5f, 0.5f);
-        AddBackground(dim.rectTransform, 0.60f);
+        var size = new Vector2(655f, 1199f);
+        RectTransform page = ArtScreen(canvas, "Level tanlash", "lvl_bg", size, out levels);
 
-        Text title = CreateText(dim.rectTransform, "Sarlavha", 70, TextAnchor.MiddleCenter);
-        title.text = "LEVEL TANLANG";
-        Place(title.rectTransform, center, new Vector2(0f, 620f), new Vector2(1000f, 120f));
-
-        // 4 ustun, 5 qator = 20 ta tugma
+        // 4 ustun, 5 qator = 20 ta plitka
         levelButtons = new Button[LevelCatalog.LevelCount];
-        levelLocks = new GameObject[LevelCatalog.LevelCount];
         for (int i = 0; i < levelButtons.Length; i++)
         {
             int number = i + 1;
-            Button button = CreateButton(dim.rectTransform, "Level " + number, number.ToString(), ButtonColor, 64, () => OnLevel(number));
-            var position = new Vector2((i % 4 - 1.5f) * 230f, 420f - (i / 4) * 210f);
-            Place((RectTransform)button.transform, center, position, new Vector2(190f, 170f));
+            var box = new Rect(40f + (i % 4) * 148f, 250f + (i / 4) * 155f, 130f, 130f);
+            Button button = HotSpot(page, "Level " + number, size, box, () => OnLevel(number));
+            button.targetGraphic.color = Color.white;
+            ArtText(page, size, box, 70, TextAnchor.MiddleCenter).text = number.ToString();
             levelButtons[i] = button;
-            levelLocks[i] = CreateLock((RectTransform)button.transform);
         }
 
-        Button back = CreateButton(dim.rectTransform, "Orqaga tugmasi", "Orqaga", SecondButtonColor, 48, ShowMenu);
-        Place((RectTransform)back.transform, center, new Vector2(0f, -650f), new Vector2(560f, 130f));
+        var backBox = new Rect(116f, 1040f, 424f, 96f);
+        Button back = HotSpot(page, "Orqaga tugmasi", size, backBox, ShowMenu);
+        back.targetGraphic.color = Color.white;
+        ((Image)back.targetGraphic).sprite = ArtSprite("lvl_back");
+        ArtText(page, size, backBox, 56, TextAnchor.MiddleCenter).text = "Orqaga";
         levels.SetActive(false);
     }
 
@@ -478,48 +565,118 @@ public sealed class GameUI : MonoBehaviour
         RefreshProfile();
     }
 
+    // Rasm ustiga yozuv va tugma qo'yiladi: koordinatalar rasm pikselida beriladi
+    private RectTransform ArtScreen(RectTransform canvas, string name, string art, Vector2 size, out GameObject screen)
+    {
+        Image back = CreateImage(canvas, name, new Color(0.02f, 0.14f, 0.40f, 1f));
+        back.raycastTarget = true;
+        Stretch(back.rectTransform, Vector2.zero, Vector2.one);
+        screen = back.gameObject;
+
+        RectTransform page = CreateRect(back.rectTransform, "Sahifa");
+        Stretch(page, Vector2.zero, Vector2.one);
+        RawImage image = page.gameObject.AddComponent<RawImage>();
+        image.texture = Resources.Load<Texture2D>("UI/" + art);
+        image.raycastTarget = false;
+        AspectRatioFitter fitter = page.gameObject.AddComponent<AspectRatioFitter>();
+        fitter.aspectRatio = size.x / size.y;
+        fitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+        return page;
+    }
+
+    // box: chap, tepa, eni, bo'yi (rasm pikselida)
+    private static void PlaceOnArt(RectTransform rect, Vector2 size, Rect box)
+    {
+        Stretch(rect,
+            new Vector2(box.x / size.x, 1f - (box.y + box.height) / size.y),
+            new Vector2((box.x + box.width) / size.x, 1f - box.y / size.y));
+    }
+
+    // Rasmdagi tugma ustiga ko'rinmas bosiladigan joy
+    private Button HotSpot(RectTransform page, string name, Vector2 size, Rect box, UnityEngine.Events.UnityAction onClick)
+    {
+        Image image = CreateImage(page, name, Color.clear);
+        image.raycastTarget = true;
+        PlaceOnArt(image.rectTransform, size, box);
+        Button button = image.gameObject.AddComponent<Button>();
+        button.transition = Selectable.Transition.None;
+        button.targetGraphic = image;
+        button.onClick.AddListener(onClick);
+        return button;
+    }
+
+    private Text ArtText(RectTransform page, Vector2 size, Rect box, int fontSize, TextAnchor anchor)
+    {
+        Text text = CreateText(page, "Yozuv", fontSize, anchor);
+        PlaceOnArt(text.rectTransform, size, box);
+        text.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.8f);
+        return text;
+    }
+
+    private Image CoinIcon(RectTransform parent, float size)
+    {
+        Image icon = CreateImage(parent, "Tanga belgisi", Color.white);
+        icon.sprite = ArtSprite("coin");
+        icon.preserveAspect = true;
+        Place(icon.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(size, size));
+        return icon;
+    }
+
+    // Ikki qatorli yozuvning pastki qatori oxiriga tangani qo'yadi
+    private static void CoinAfterLastLine(Text text, Image icon, bool visible)
+    {
+        icon.gameObject.SetActive(visible);
+        if (!visible) return;
+
+        string full = text.text;
+        text.text = full.Substring(full.IndexOf('\n') + 1).Replace("</color>", "").Replace("<color=#7CFC3A>", "").Replace("<color=#FFD24A>", "");
+        float width = text.preferredWidth;
+        text.text = full;
+
+        RectTransform rect = icon.rectTransform;
+        rect.anchorMin = rect.anchorMax = new Vector2(0f, 0.5f);
+        rect.anchoredPosition = new Vector2(width + 32f, -23f);
+    }
+
+    // Ekran tepasidagi balans: raqam va yonida tanga
+    private Text CoinBalance(RectTransform page, Vector2 size, float top)
+    {
+        Text text = ArtText(page, size, new Rect(30f, top, 550f, 40f), 44, TextAnchor.MiddleRight);
+        text.color = new Color(1f, 0.82f, 0.28f, 1f);
+        PlaceOnArt(CoinIcon(page, 0f).rectTransform, size, new Rect(586f, top, 40f, 40f));
+        return text;
+    }
+
     private void BuildProfile(RectTransform canvas)
     {
-        Image dim = CreateImage(canvas, "Profil", DimColor);
-        dim.raycastTarget = true;
-        Stretch(dim.rectTransform, Vector2.zero, Vector2.one);
-        profile = dim.gameObject;
-        Vector2 center = new Vector2(0.5f, 0.5f);
-        AddBackground(dim.rectTransform, 0.70f);
+        var size = new Vector2(655f, 1199f);
+        RectTransform page = ArtScreen(canvas, "Profil", "lab_bg", size, out profile);
 
-        Text title = CreateText(dim.rectTransform, "Sarlavha", 70, TextAnchor.MiddleCenter);
-        title.text = "LABORATORIYA";
-        Place(title.rectTransform, center, new Vector2(0f, 620f), new Vector2(1000f, 120f));
-
-        coinsText = CreateText(dim.rectTransform, "Tanga", 52, TextAnchor.MiddleCenter);
-        coinsText.color = new Color(1f, 0.82f, 0.28f, 1f);
-        Place(coinsText.rectTransform, center, new Vector2(0f, 500f), new Vector2(900f, 80f));
+        coinsText = CoinBalance(page, size, 506f);
 
         upgradeTexts = new Text[4];
         upgradeButtons = new Button[4];
         for (int i = 0; i < 4; i++)
         {
             var upgrade = (PlayerProfile.Upgrade)i;
-            float y = 370f - i * 240f;
-
-            upgradeTexts[i] = CreateText(dim.rectTransform, "Ma'lumot " + i, 44, TextAnchor.MiddleCenter);
-            Place(upgradeTexts[i].rectTransform, center, new Vector2(0f, y), new Vector2(1000f, 120f));
-
-            upgradeButtons[i] = CreateButton(dim.rectTransform, "Sotib olish " + i, "", ButtonColor, 48, () =>
+            float top = 552f + i * 112.5f;
+            upgradeButtons[i] = HotSpot(page, "Sotib olish " + i, size, new Rect(32f, top, 582f, 108f), () =>
             {
                 if (PlayerProfile.TryBuy(upgrade)) RefreshProfile();
             });
-            Place((RectTransform)upgradeButtons[i].transform, center, new Vector2(0f, y - 100f), new Vector2(560f, 90f));
+            upgradeTexts[i] = ArtText(page, size, new Rect(228f, top + 14f, 300f, 80f), 40, TextAnchor.MiddleLeft);
+            upgradeCoins[i] = CoinIcon(upgradeTexts[i].rectTransform, 40f);
         }
 
-        Button back = CreateButton(dim.rectTransform, "Orqaga tugmasi", "Orqaga", SecondButtonColor, 48, ShowMenu);
-        Place((RectTransform)back.transform, center, new Vector2(0f, -650f), new Vector2(560f, 130f));
+        ArtText(page, size, new Rect(285f, 1046f, 185f, 58f), 56, TextAnchor.MiddleCenter).text =
+            "<color=#101826>Orqaga</color>";
+        HotSpot(page, "Orqaga tugmasi", size, new Rect(116f, 1010f, 424f, 128f), ShowMenu);
         profile.SetActive(false);
     }
 
     private void RefreshProfile()
     {
-        coinsText.text = "Tanga: " + PlayerProfile.Coins;
+        coinsText.text = PlayerProfile.Coins.ToString();
 
         for (int i = 0; i < upgradeButtons.Length; i++)
         {
@@ -528,20 +685,21 @@ public sealed class GameUI : MonoBehaviour
             string info;
             switch (upgrade)
             {
-                case PlayerProfile.Upgrade.Speed: info = "Askar tezligi: +" + Mathf.RoundToInt(level * PlayerProfile.SpeedStep * 100f) + "%"; break;
-                case PlayerProfile.Upgrade.StartHp: info = "Boshlang'ich askar: +" + level; break;
-                case PlayerProfile.Upgrade.Tank: info = "Tank kuchi: " + PlayerProfile.DamageOf(PlayerProfile.Weapon.Tank); break;
-                default: info = "Raketa kuchi: " + PlayerProfile.DamageOf(PlayerProfile.Weapon.Rocket); break;
+                case PlayerProfile.Upgrade.Speed: info = "Askar tezligi\n<color=#7CFC3A>+" + Mathf.RoundToInt(level * PlayerProfile.SpeedStep * 100f) + "%"; break;
+                case PlayerProfile.Upgrade.StartHp: info = "Boshlang'ich askarlar\n<color=#7CFC3A>+" + level; break;
+                case PlayerProfile.Upgrade.Tank: info = "Tank kuchi\n<color=#7CFC3A>" + PlayerProfile.DamageOf(PlayerProfile.Weapon.Tank); break;
+                default: info = "Raketa kuchi\n<color=#7CFC3A>" + PlayerProfile.DamageOf(PlayerProfile.Weapon.Rocket); break;
             }
-            upgradeTexts[i].text = info + "\nDaraja " + level + "/" + PlayerProfile.MaxLevel;
 
             bool max = level >= PlayerProfile.MaxLevel;
             bool open = PlayerProfile.IsOpen(upgrade);
             bool canBuy = open && !max && (PlayerProfile.TestMode || PlayerProfile.Coins >= PlayerProfile.PriceOf(upgrade));
+            string state = !open ? "Yopiq" : max ? "To'liq" : PlayerProfile.TestMode ? "Bepul" : PlayerProfile.PriceOf(upgrade).ToString();
+
+            upgradeTexts[i].text = info + "  " + level + "/" + PlayerProfile.MaxLevel + "</color>  " + state;
+            CoinAfterLastLine(upgradeTexts[i], upgradeCoins[i], open && !max && !PlayerProfile.TestMode);
             upgradeButtons[i].interactable = canBuy;
-            upgradeButtons[i].targetGraphic.color = canBuy ? ButtonColor : SecondButtonColor;
-            upgradeButtons[i].GetComponentInChildren<Text>().text =
-                !open ? "Yopiq" : max ? "To'liq" : PlayerProfile.TestMode ? "Bepul (sinov)" : PlayerProfile.PriceOf(upgrade) + " tanga";
+            upgradeButtons[i].targetGraphic.color = canBuy || max ? Color.clear : new Color(0f, 0f, 0f, 0.45f);
         }
     }
 
@@ -557,57 +715,61 @@ public sealed class GameUI : MonoBehaviour
 
     private void BuildShop(RectTransform canvas)
     {
-        Image dim = CreateImage(canvas, "Shop", DimColor);
-        dim.raycastTarget = true;
-        Stretch(dim.rectTransform, Vector2.zero, Vector2.one);
-        shop = dim.gameObject;
-        Vector2 center = new Vector2(0.5f, 0.5f);
-        AddBackground(dim.rectTransform, 0.70f);
+        var size = new Vector2(655f, 1199f);
+        RectTransform page = ArtScreen(canvas, "Shop", "shop_bg", size, out shop);
 
-        shopCoins = CreateText(dim.rectTransform, "Tanga", 60, TextAnchor.MiddleCenter);
-        Place(shopCoins.rectTransform, center, new Vector2(0f, 500f), new Vector2(900f, 100f));
+        shopCoins = CoinBalance(page, size, 520f);
 
         for (int i = 0; i < 2; i++)
         {
             var w = (PlayerProfile.Weapon)i;
-            shopButtons[i] = CreateButton(dim.rectTransform, WeaponNames[i], "", ButtonColor, 44, () =>
+            float top = 566f + i * 195f;
+            shopButtons[i] = HotSpot(page, WeaponNames[i], size, new Rect(30f, top, 590f, 172f), () =>
             {
                 if (PlayerProfile.TryBuyAmmo(w)) RefreshShop();
             });
-            Place((RectTransform)shopButtons[i].transform, center, new Vector2(0f, 200f - i * 220f), new Vector2(800f, 160f));
+            shopTexts[i] = ArtText(page, size, new Rect(292f, top + 45f, 210f, 80f), 42, TextAnchor.MiddleLeft);
+            shopPriceCoins[i] = CoinIcon(shopTexts[i].rectTransform, 40f);
+            shopCounts[i] = ArtText(page, size, new Rect(505f, top + 45f, 100f, 80f), 80, TextAnchor.MiddleCenter);
+            shopCounts[i].color = new Color(1f, 0.82f, 0.28f, 1f);
         }
 
-        Button back = CreateButton(dim.rectTransform, "Orqaga tugmasi", "Orqaga", SecondButtonColor, 48, ShowMenu);
-        Place((RectTransform)back.transform, center, new Vector2(0f, -650f), new Vector2(560f, 130f));
+        HotSpot(page, "Orqaga tugmasi", size, new Rect(116f, 1010f, 424f, 128f), ShowMenu);
         shop.SetActive(false);
     }
 
     private void RefreshShop()
     {
-        shopCoins.text = "SHOP  |  Tanga: " + PlayerProfile.Coins;
+        shopCoins.text = PlayerProfile.Coins.ToString();
         for (int i = 0; i < 2; i++)
         {
             var w = (PlayerProfile.Weapon)i;
-            shopButtons[i].interactable = PlayerProfile.IsOpen(w);
-            shopButtons[i].GetComponentInChildren<Text>().text = !PlayerProfile.IsOpen(w)
-                ? WeaponNames[i] + ": yopiq"
-                : PlayerProfile.TestMode
-                    ? WeaponNames[i] + ": cheksiz (sinov)"
-                    : WeaponNames[i] + " +1: " + PlayerProfile.AmmoPrice(w) + " tanga (bor: " + PlayerProfile.Ammo(w) + ")";
+            bool open = PlayerProfile.IsOpen(w);
+            string info = !open ? "yopiq" : PlayerProfile.TestMode ? "cheksiz (sinov)" : "+1: " + PlayerProfile.AmmoPrice(w);
+            shopTexts[i].text = WeaponNames[i] + ":\n<color=#FFD24A>" + info + "</color>";
+            shopCounts[i].text = !open ? "" : PlayerProfile.TestMode ? "\u221E" : PlayerProfile.Ammo(w).ToString();
+            CoinAfterLastLine(shopTexts[i], shopPriceCoins[i], open && !PlayerProfile.TestMode);
+            shopButtons[i].interactable = open;
+            shopButtons[i].targetGraphic.color = open ? Color.clear : new Color(0f, 0f, 0f, 0.45f);
         }
     }
 
     private void UpdateWeaponButtons()
     {
+        // doirada hozir tanlangan narsa turadi, odatda askar
+        string art = !session.Armed.HasValue ? "sel_soldier"
+            : session.Armed.Value == PlayerProfile.Weapon.Tank ? "sel_tank" : "sel_rocket";
+        if (art != selectorArt)
+        {
+            selectorArt = art;
+            ((Image)selector.targetGraphic).sprite = ArtSprite(art);
+        }
+
+        // yopiq yoki o'qi yo'q qurol xira bo'lib turadi
         for (int i = 0; i < 2; i++)
         {
             var w = (PlayerProfile.Weapon)i;
-            float wait = session.Cooldown(w);
-            weaponButtons[i].interactable = PlayerProfile.IsOpen(w) && PlayerProfile.HasAmmo(w) && wait <= 0f;
-            weaponButtons[i].targetGraphic.color = session.Selected == w ? ButtonColor : SecondButtonColor;
-            weaponButtons[i].GetComponentInChildren<Text>().text = wait > 0f
-                ? WeaponNames[i] + " " + Mathf.CeilToInt(wait) + " s"
-                : PlayerProfile.TestMode ? WeaponNames[i] : WeaponNames[i] + " (" + PlayerProfile.Ammo(w) + ")";
+            weaponButtons[i].interactable = PlayerProfile.IsOpen(w) && PlayerProfile.HasAmmo(w);
         }
     }
 
@@ -619,21 +781,41 @@ public sealed class GameUI : MonoBehaviour
         result = dim.gameObject;
         Vector2 center = new Vector2(0.5f, 0.5f);
 
-        resultTitle = CreateText(dim.rectTransform, "Natija", 100, TextAnchor.MiddleCenter);
-        Place(resultTitle.rectTransform, center, new Vector2(0f, 320f), new Vector2(1000f, 160f));
+        resultPanel = CreateImage(dim.rectTransform, "Oyna", Color.white);
+        Place(resultPanel.rectTransform, center, Vector2.zero, new Vector2(780f, 1060f));
 
-        resultInfo = CreateText(dim.rectTransform, "Ma'lumot", 44, TextAnchor.MiddleCenter);
-        Place(resultInfo.rectTransform, center, new Vector2(0f, 180f), new Vector2(900f, 80f));
+        resultTitle = CreateText(dim.rectTransform, "Natija", 92, TextAnchor.MiddleCenter);
+        Place(resultTitle.rectTransform, center, new Vector2(0f, 290f), new Vector2(740f, 160f));
+        resultTitle.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(4f, -5f);
 
-        Button again = CreateButton(dim.rectTransform, "Qayta o'ynash tugmasi", "Qayta o'ynash", ButtonColor, 52, OnNewGame);
-        Place((RectTransform)again.transform, center, new Vector2(0f, 0f), new Vector2(560f, 140f));
+        resultInfo = CreateText(dim.rectTransform, "Ma'lumot", 46, TextAnchor.MiddleCenter);
+        Place(resultInfo.rectTransform, center, new Vector2(0f, 140f), new Vector2(680f, 70f));
 
-        Button back = CreateButton(dim.rectTransform, "Menyuga tugmasi", "Levellar", SecondButtonColor, 48, ShowLevels);
-        Place((RectTransform)back.transform, center, new Vector2(0f, -170f), new Vector2(560f, 130f));
+        resultReward = CreateText(dim.rectTransform, "Mukofot", 52, TextAnchor.MiddleRight);
+        Place(resultReward.rectTransform, center, new Vector2(-132f, 70f), new Vector2(300f, 70f));
+        Image reward = CoinIcon(resultReward.rectTransform, 60f);
+        reward.rectTransform.anchoredPosition = new Vector2(190f, 0f);
 
-        Button next = CreateButton(dim.rectTransform, "Keyingi level tugmasi", "Keyingi level", ButtonColor, 52, OnNextLevel);
-        Place((RectTransform)next.transform, center, new Vector2(0f, -340f), new Vector2(560f, 140f));
-        nextButton = next.gameObject;
+        nextButton = ResultButton(dim.rectTransform, "Keyingi level", "res_gold", OnNextLevel).gameObject;
+        againButton = ResultButton(dim.rectTransform, "Qayta o'ynash", "res_blue", OnNewGame);
+        levelsResultButton = ResultButton(dim.rectTransform, "Levellar", "res_blue", ShowLevels);
+
+        // salyut eng oxirida qo'shiladi, shunda oyna ustida ko'rinadi
+        RectTransform sky = CreateRect(dim.rectTransform, "Salyut");
+        Stretch(sky, Vector2.zero, Vector2.one);
+        sky.gameObject.AddComponent<Fireworks>();
+        fireworks = sky.gameObject;
+        fireworks.SetActive(false);
+    }
+
+    private Button ResultButton(RectTransform parent, string label, string art, UnityEngine.Events.UnityAction onClick)
+    {
+        Button button = CreateButton(parent, label + " tugmasi", label, Color.white, 52, onClick);
+        Image image = (Image)button.targetGraphic;
+        image.sprite = ArtSprite(art);
+        image.type = Image.Type.Simple;
+        Place((RectTransform)button.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(580f, 130f));
+        return button;
     }
 
     // ------------------------------------------------------------ yordamchilar

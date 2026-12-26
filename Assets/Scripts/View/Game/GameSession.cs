@@ -115,18 +115,105 @@ namespace Game.View
         private int level = 1;
         private bool resultSaved;
         private WeaponLayer weapons;
-        private readonly float[] readyAt = new float[2];
-        private float matchClock;
 
-        /// <summary>Tanlangan qurol (null = oddiy askar).</summary>
-        public PlayerProfile.Weapon? Selected { get; private set; }
+        /// <summary>Kartasi bosib tanlangan qurol: otadigan qal'ani o'yinchi o'zi tanlaydi.</summary>
+        public PlayerProfile.Weapon? Armed { get; private set; }
 
-        public float Cooldown(PlayerProfile.Weapon w) { return Mathf.Max(0f, readyAt[(int)w] - matchClock); }
-
-        public void Select(PlayerProfile.Weapon w)
+        /// <summary>Kartani bosganda qurol tanlanadi, qayta bosganda bekor bo'ladi.</summary>
+        public void ToggleArmed(PlayerProfile.Weapon w)
         {
-            if (Selected == w) Selected = null;
-            else if (PlayerProfile.IsOpen(w) && PlayerProfile.HasAmmo(w) && Cooldown(w) <= 0f) Selected = w;
+            if (Armed == w || !PlayerProfile.IsOpen(w) || !PlayerProfile.HasAmmo(w))
+            {
+                Armed = null;
+                return;
+            }
+
+            Armed = w;
+            ShowToast(PlayerProfile.CostOf(w) + " dan ko'p askari bor qal'adan nishonga torting");
+        }
+
+        public void Disarm() { Armed = null; }
+
+        // Tanlangan qurol shu qal'adan shu nishonga ota oladimi
+        private bool CanFire(PlayerProfile.Weapon w, int fromId, int toId)
+        {
+            List<Territory> list = simulation.State.Territories;
+            Territory from = list[fromId];
+            return from.OwnerId == humanPlayerId && from.Hp > PlayerProfile.CostOf(w)
+                && list[toId].OwnerId != humanPlayerId
+                && (w == PlayerProfile.Weapon.Rocket || from.IsNeighbor(toId));
+        }
+
+        private void Launch(PlayerProfile.Weapon weapon, int fromId, int toId)
+        {
+            simulation.State.Territories[fromId].Hp -= PlayerProfile.CostOf(weapon);
+            int damage = PlayerProfile.DamageOf(weapon);
+            GameSimulation match = simulation;
+            weapons.Launch(weapon == PlayerProfile.Weapon.Rocket, anchors[fromId], anchors[toId], ColorOfOwner(humanPlayerId),
+                () => GameRules.ApplyStrike(match.State, config, humanPlayerId, toId, damage));
+            PlayerProfile.UseAmmo(weapon);
+            Armed = null;
+        }
+
+        /// <summary>Qurol tugmasi sudralayotganda qal'adan askar sudrash o'chiriladi.</summary>
+        public bool WeaponDragging { get; set; }
+
+        /// <summary>
+        /// Ekrandagi nuqtaga qurol otish mumkinmi. Mumkin bo'lsa otadigan qal'a va nishon qaytadi,
+        /// aks holda sababi 'reason' da bo'ladi. Qal'a o'zi tanlanadi: askari eng ko'pi.
+        /// </summary>
+        public bool TryAim(PlayerProfile.Weapon weapon, Vector2 screen, out int fromId, out int toId, out string reason)
+        {
+            fromId = toId = -1;
+            reason = string.Empty;
+            if (simulation == null || simulation.IsOver || Paused) return false;
+
+            Vector2 world = worldCamera.ScreenToWorldPoint(new Vector3(screen.x, screen.y, -worldCamera.transform.position.z));
+            float best = dropRadius;
+            for (int i = 0; i < anchors.Length; i++)
+            {
+                float distance = Vector2.Distance(world, anchors[i]);
+                if (distance <= best) { best = distance; toId = i; }
+            }
+
+            List<Territory> list = simulation.State.Territories;
+            if (toId < 0 || list[toId].OwnerId == humanPlayerId)
+            {
+                reason = "Raqib yoki neytral hududga tashlang";
+                return false;
+            }
+
+            // tank quruqlikdan yuradi (faqat qo'shnidan), raketa istalgan qal'adan uchadi
+            int cost = PlayerProfile.CostOf(weapon);
+            for (int i = 0; i < list.Count; i++)
+            {
+                Territory t = list[i];
+                if (t.OwnerId != humanPlayerId || t.Hp <= cost) continue;
+                if (weapon == PlayerProfile.Weapon.Tank && !t.IsNeighbor(toId)) continue;
+                if (fromId < 0 || t.Hp > list[fromId].Hp) fromId = i;
+            }
+
+            if (fromId >= 0) return true;
+            reason = weapon == PlayerProfile.Weapon.Tank
+                ? "Qo'shni qal'ada kamida " + (cost + 1) + " askar kerak"
+                : "Bitta qal'ada kamida " + (cost + 1) + " askar kerak";
+            return false;
+        }
+
+        /// <summary>Tugma qo'yib yuborilganda qurolni otadi.</summary>
+        public void Fire(PlayerProfile.Weapon weapon, Vector2 screen)
+        {
+            if (!PlayerProfile.IsOpen(weapon) || !PlayerProfile.HasAmmo(weapon)) return;
+
+            int fromId, toId;
+            string reason;
+            if (!TryAim(weapon, screen, out fromId, out toId, out reason))
+            {
+                if (reason.Length > 0) ShowToast(reason);
+                return;
+            }
+
+            Launch(weapon, fromId, toId);
         }
 
         // ------------------------------------------------------------ tashqi UI uchun
@@ -253,7 +340,6 @@ namespace Game.View
                 bot.Update();
                 if (!simulation.IsOver)
                 {
-                    matchClock += dt;
                     weapons.Tick(dt);
                 }
             }
@@ -387,9 +473,8 @@ namespace Game.View
 
             simulation = new GameSimulation(config, state);
             weapons = new WeaponLayer();
-            Selected = null;
-            matchClock = 0f;
-            readyAt[0] = readyAt[1] = 0f;
+            WeaponDragging = false;
+            Armed = null;
             bot = new BotController(simulation, config, Mathf.Max(0.1f, botThinkSeconds));
 
             soldierLayer = new SoldierLayer(
@@ -551,8 +636,8 @@ namespace Game.View
             }
 
             Territory from = state.Territories[fromId];
-            return from.OwnerId == humanPlayerId
-                && (Selected == PlayerProfile.Weapon.Rocket || from.IsNeighbor(toId));
+            if (Armed.HasValue) return CanFire(Armed.Value, fromId, toId);
+            return from.OwnerId == humanPlayerId && from.IsNeighbor(toId);
         }
 
         private void TrySend(int fromId, int toId)
@@ -568,9 +653,14 @@ namespace Game.View
                 return;
             }
 
-            if (Selected.HasValue)
+            if (Armed.HasValue)
             {
-                Fire(Selected.Value, fromId, toId);
+                if (fromId != toId && state.IsValidTerritory(toId) && CanFire(Armed.Value, fromId, toId))
+                    Launch(Armed.Value, fromId, toId);
+                else
+                    ShowToast(state.Territories[fromId].Hp <= PlayerProfile.CostOf(Armed.Value)
+                        ? "Bu qal'ada askar yetarli emas"
+                        : "Bu nishonga otib bo'lmaydi");
                 return;
             }
 
@@ -597,36 +687,6 @@ namespace Game.View
             }
         }
 
-        // Tank qo'shniga boradi va egallay oladi; raketa istalgan joyga uchadi, faqat zarar beradi
-        private void Fire(PlayerProfile.Weapon weapon, int fromId, int toId)
-        {
-            if (fromId == toId || !CanStartFrom(fromId) || !IsValidTarget(fromId, toId))
-            {
-                ShowToast("Bu yo'nalishga yuborib bo'lmaydi");
-                return;
-            }
-
-            bool rocket = weapon == PlayerProfile.Weapon.Rocket;
-            int damage = PlayerProfile.DamageOf(weapon);
-            GameSimulation match = simulation;
-            weapons.Launch(rocket, anchors[fromId], anchors[toId], () =>
-            {
-                Territory target = match.State.Territories[toId];
-                if (rocket)
-                {
-                    if (target.OwnerId != humanPlayerId) target.Hp = Mathf.Max(1, target.Hp - damage);
-                    return;
-                }
-
-                for (int i = 0; i < damage; i++)
-                    GameRules.ApplyArrival(match.State, config, humanPlayerId, toId);
-            });
-
-            PlayerProfile.UseAmmo(weapon);
-            readyAt[(int)weapon] = matchClock + (rocket ? 20f : 10f);
-            Selected = null;
-        }
-
         private void ShowToast(string text)
         {
             toastText = text;
@@ -651,7 +711,7 @@ namespace Game.View
                 }
             }
 
-            if (dragController != null && !simulation.IsOver && !Paused)
+            if (dragController != null && !simulation.IsOver && !Paused && !WeaponDragging)
             {
                 dragController.Handle(Event.current);
             }

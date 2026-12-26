@@ -1,3 +1,5 @@
+using System;
+
 namespace Game.Core
 {
     /// <summary>Qoidalar: yuborish, yetib kelish, chiqib ketish va g'olib.</summary>
@@ -42,6 +44,30 @@ namespace Game.Core
             int loserId = target.OwnerId;
             target.OwnerId = attackerId;
             target.Hp = config.CapturedHp;
+            target.SpawnTicks = 0;
+            if (loserId != Territory.Neutral && CountTerritories(state, loserId) == 0)
+                Eliminate(state, loserId);
+        }
+
+        /// <summary>
+        /// Qurol zarbasi: jondan 'damage' ayiradi. Zarba jondan katta bo'lsa hudud hujumchiga o'tadi
+        /// va ortgan kuch uning joni bo'ladi (10 jonli hududga 25 zarba = hujumchida 15).
+        /// </summary>
+        public static void ApplyStrike(GameState state, GameConfig config, int attackerId, int toId, int damage)
+        {
+            Territory target = state.Territories[toId];
+            if (target.OwnerId == attackerId) return;
+
+            int left = target.Hp - damage;
+            if (left > 0)
+            {
+                target.Hp = left;
+                return;
+            }
+
+            int loserId = target.OwnerId;
+            target.OwnerId = attackerId;
+            target.Hp = Math.Min(config.MaxHp, Math.Max(1, -left));
             target.SpawnTicks = 0;
             if (loserId != Territory.Neutral && CountTerritories(state, loserId) == 0)
                 Eliminate(state, loserId);

@@ -50,8 +50,11 @@ public static class PlayerProfile
         IsOpen(weapon == Weapon.Tank ? Upgrade.Tank : Upgrade.Rocket);
 
     public static int DamageOf(Weapon weapon) => weapon == Weapon.Tank
-        ? 5 + LevelOf(Upgrade.Tank)
-        : 8 + LevelOf(Upgrade.Rocket);
+        ? 10 + LevelOf(Upgrade.Tank)
+        : 25 + LevelOf(Upgrade.Rocket);
+
+    // Qurol otilganda o'z qal'angizdan ayiriladigan askar
+    public static int CostOf(Weapon weapon) => weapon == Weapon.Tank ? 8 : 10;
 
     public static int AmmoPrice(Weapon weapon) => weapon == Weapon.Tank ? 20 : 40;
     public static int Ammo(Weapon weapon) => PlayerPrefs.GetInt("ammo_" + weapon, 0);
