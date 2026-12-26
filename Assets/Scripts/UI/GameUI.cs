@@ -26,6 +26,15 @@ public sealed class GameUI : MonoBehaviour
     private GameObject hud;
     private GameObject menu;
     private GameObject result;
+    private GameObject profile;
+    private Text coinsText;
+    private Text[] upgradeTexts;
+    private Button[] upgradeButtons;
+    private GameObject shop;
+    private Text shopCoins;
+    private readonly Button[] shopButtons = new Button[2];
+    private readonly Button[] weaponButtons = new Button[2];
+    private static readonly string[] WeaponNames = { "Tank", "Raketa" };
 
     private Text timerText;
     private Text soldiersText;
@@ -76,8 +85,9 @@ public sealed class GameUI : MonoBehaviour
         soldiersText.text = "Level " + session.Level + "\nAskar: " + session.HumanSoldiers;
         toastText.text = session.ToastText;
         UpdateControlBar();
+        UpdateWeaponButtons();
 
-        if (session.IsOver && !menu.activeSelf && !result.activeSelf && !levels.activeSelf)
+        if (session.IsOver && !menu.activeSelf && !result.activeSelf && !levels.activeSelf && !profile.activeSelf && !shop.activeSelf)
         {
             ShowResult();
         }
@@ -93,6 +103,8 @@ public sealed class GameUI : MonoBehaviour
         newGameButton.SetActive(canContinue);
 
         levels.SetActive(false);
+        profile.SetActive(false);
+        shop.SetActive(false);
         menu.SetActive(true);
         result.SetActive(false);
         hud.SetActive(false);
@@ -102,6 +114,8 @@ public sealed class GameUI : MonoBehaviour
     {
         matchStarted = true;
         menu.SetActive(false);
+        profile.SetActive(false);
+        shop.SetActive(false);
         levels.SetActive(false);
         result.SetActive(false);
         hud.SetActive(true);
@@ -153,7 +167,8 @@ public sealed class GameUI : MonoBehaviour
             resultTitle.text = "MAG'LUBIYAT";
         }
 
-        resultInfo.text = "Sizning hududingiz: " + session.ControlPercent(session.HumanPlayerId) + "%";
+        resultInfo.text = "Sizning hududingiz: " + session.ControlPercent(session.HumanPlayerId) + "%"
+            + (session.HumanWon ? "\n+" + PlayerProfile.RewardFor(session.Level) + " tanga" : "");
         result.SetActive(true);
     }
 
@@ -288,6 +303,8 @@ public sealed class GameUI : MonoBehaviour
         BuildMenu((RectTransform)canvasObject.transform);
         BuildResult((RectTransform)canvasObject.transform);
         BuildLevels((RectTransform)canvasObject.transform);
+        BuildProfile((RectTransform)canvasObject.transform);
+        BuildShop((RectTransform)canvasObject.transform);
     }
 
     private void BuildHud()
@@ -323,6 +340,13 @@ public sealed class GameUI : MonoBehaviour
         percentText = CreateText(top, "Foizlar", 30, TextAnchor.MiddleCenter);
         Place(percentText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -172f), new Vector2(800f, 50f));
 
+        for (int i = 0; i < 2; i++)
+        {
+            var w = (PlayerProfile.Weapon)i;
+            weaponButtons[i] = CreateButton(root, WeaponNames[i], WeaponNames[i], SecondButtonColor, 40, () => session.Select(w));
+            Place((RectTransform)weaponButtons[i].transform, new Vector2(0.5f, 0f), new Vector2(i * 440f - 220f, 90f), new Vector2(400f, 110f));
+        }
+
         toastText = CreateText(root, "Xabar", 40, TextAnchor.MiddleCenter);
         toastText.color = new Color(1f, 0.85f, 0.4f, 1f);
         Place(toastText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 200f), new Vector2(900f, 70f));
@@ -356,7 +380,13 @@ public sealed class GameUI : MonoBehaviour
         newGameButton = fresh.gameObject;
 
         Button choose = CreateButton(dim.rectTransform, "Levellar tugmasi", "Levellar", SecondButtonColor, 48, ShowLevels);
-        Place((RectTransform)choose.transform, center, new Vector2(0f, -810f), new Vector2(560f, 120f));
+        Place((RectTransform)choose.transform, center, new Vector2(-350f, -810f), new Vector2(320f, 120f));
+
+        Button me = CreateButton(dim.rectTransform, "Laboratoriya tugmasi", "Laboratoriya", SecondButtonColor, 40, ShowProfile);
+        Place((RectTransform)me.transform, center, new Vector2(0f, -810f), new Vector2(320f, 120f));
+
+        Button market = CreateButton(dim.rectTransform, "Shop tugmasi", "Shop", SecondButtonColor, 48, ShowShop);
+        Place((RectTransform)market.transform, center, new Vector2(350f, -810f), new Vector2(320f, 120f));
     }
 
     /// <summary>
@@ -433,6 +463,152 @@ public sealed class GameUI : MonoBehaviour
         Button back = CreateButton(dim.rectTransform, "Orqaga tugmasi", "Orqaga", SecondButtonColor, 48, ShowMenu);
         Place((RectTransform)back.transform, center, new Vector2(0f, -650f), new Vector2(560f, 130f));
         levels.SetActive(false);
+    }
+
+    // ------------------------------------------------------------ profil
+
+    private void ShowProfile()
+    {
+        session.Paused = true;
+        menu.SetActive(false);
+        levels.SetActive(false);
+        result.SetActive(false);
+        hud.SetActive(false);
+        profile.SetActive(true);
+        RefreshProfile();
+    }
+
+    private void BuildProfile(RectTransform canvas)
+    {
+        Image dim = CreateImage(canvas, "Profil", DimColor);
+        dim.raycastTarget = true;
+        Stretch(dim.rectTransform, Vector2.zero, Vector2.one);
+        profile = dim.gameObject;
+        Vector2 center = new Vector2(0.5f, 0.5f);
+        AddBackground(dim.rectTransform, 0.70f);
+
+        Text title = CreateText(dim.rectTransform, "Sarlavha", 70, TextAnchor.MiddleCenter);
+        title.text = "LABORATORIYA";
+        Place(title.rectTransform, center, new Vector2(0f, 620f), new Vector2(1000f, 120f));
+
+        coinsText = CreateText(dim.rectTransform, "Tanga", 52, TextAnchor.MiddleCenter);
+        coinsText.color = new Color(1f, 0.82f, 0.28f, 1f);
+        Place(coinsText.rectTransform, center, new Vector2(0f, 500f), new Vector2(900f, 80f));
+
+        upgradeTexts = new Text[4];
+        upgradeButtons = new Button[4];
+        for (int i = 0; i < 4; i++)
+        {
+            var upgrade = (PlayerProfile.Upgrade)i;
+            float y = 370f - i * 240f;
+
+            upgradeTexts[i] = CreateText(dim.rectTransform, "Ma'lumot " + i, 44, TextAnchor.MiddleCenter);
+            Place(upgradeTexts[i].rectTransform, center, new Vector2(0f, y), new Vector2(1000f, 120f));
+
+            upgradeButtons[i] = CreateButton(dim.rectTransform, "Sotib olish " + i, "", ButtonColor, 48, () =>
+            {
+                if (PlayerProfile.TryBuy(upgrade)) RefreshProfile();
+            });
+            Place((RectTransform)upgradeButtons[i].transform, center, new Vector2(0f, y - 100f), new Vector2(560f, 90f));
+        }
+
+        Button back = CreateButton(dim.rectTransform, "Orqaga tugmasi", "Orqaga", SecondButtonColor, 48, ShowMenu);
+        Place((RectTransform)back.transform, center, new Vector2(0f, -650f), new Vector2(560f, 130f));
+        profile.SetActive(false);
+    }
+
+    private void RefreshProfile()
+    {
+        coinsText.text = "Tanga: " + PlayerProfile.Coins;
+
+        for (int i = 0; i < upgradeButtons.Length; i++)
+        {
+            var upgrade = (PlayerProfile.Upgrade)i;
+            int level = PlayerProfile.LevelOf(upgrade);
+            string info;
+            switch (upgrade)
+            {
+                case PlayerProfile.Upgrade.Speed: info = "Askar tezligi: +" + Mathf.RoundToInt(level * PlayerProfile.SpeedStep * 100f) + "%"; break;
+                case PlayerProfile.Upgrade.StartHp: info = "Boshlang'ich askar: +" + level; break;
+                case PlayerProfile.Upgrade.Tank: info = "Tank kuchi: " + PlayerProfile.DamageOf(PlayerProfile.Weapon.Tank); break;
+                default: info = "Raketa kuchi: " + PlayerProfile.DamageOf(PlayerProfile.Weapon.Rocket); break;
+            }
+            upgradeTexts[i].text = info + "\nDaraja " + level + "/" + PlayerProfile.MaxLevel;
+
+            bool max = level >= PlayerProfile.MaxLevel;
+            bool open = PlayerProfile.IsOpen(upgrade);
+            bool canBuy = open && !max && (PlayerProfile.TestMode || PlayerProfile.Coins >= PlayerProfile.PriceOf(upgrade));
+            upgradeButtons[i].interactable = canBuy;
+            upgradeButtons[i].targetGraphic.color = canBuy ? ButtonColor : SecondButtonColor;
+            upgradeButtons[i].GetComponentInChildren<Text>().text =
+                !open ? "Yopiq" : max ? "To'liq" : PlayerProfile.TestMode ? "Bepul (sinov)" : PlayerProfile.PriceOf(upgrade) + " tanga";
+        }
+    }
+
+    // ------------------------------------------------------------ shop va qurol tugmalari
+
+    private void ShowShop()
+    {
+        session.Paused = true;
+        menu.SetActive(false);
+        shop.SetActive(true);
+        RefreshShop();
+    }
+
+    private void BuildShop(RectTransform canvas)
+    {
+        Image dim = CreateImage(canvas, "Shop", DimColor);
+        dim.raycastTarget = true;
+        Stretch(dim.rectTransform, Vector2.zero, Vector2.one);
+        shop = dim.gameObject;
+        Vector2 center = new Vector2(0.5f, 0.5f);
+        AddBackground(dim.rectTransform, 0.70f);
+
+        shopCoins = CreateText(dim.rectTransform, "Tanga", 60, TextAnchor.MiddleCenter);
+        Place(shopCoins.rectTransform, center, new Vector2(0f, 500f), new Vector2(900f, 100f));
+
+        for (int i = 0; i < 2; i++)
+        {
+            var w = (PlayerProfile.Weapon)i;
+            shopButtons[i] = CreateButton(dim.rectTransform, WeaponNames[i], "", ButtonColor, 44, () =>
+            {
+                if (PlayerProfile.TryBuyAmmo(w)) RefreshShop();
+            });
+            Place((RectTransform)shopButtons[i].transform, center, new Vector2(0f, 200f - i * 220f), new Vector2(800f, 160f));
+        }
+
+        Button back = CreateButton(dim.rectTransform, "Orqaga tugmasi", "Orqaga", SecondButtonColor, 48, ShowMenu);
+        Place((RectTransform)back.transform, center, new Vector2(0f, -650f), new Vector2(560f, 130f));
+        shop.SetActive(false);
+    }
+
+    private void RefreshShop()
+    {
+        shopCoins.text = "SHOP  |  Tanga: " + PlayerProfile.Coins;
+        for (int i = 0; i < 2; i++)
+        {
+            var w = (PlayerProfile.Weapon)i;
+            shopButtons[i].interactable = PlayerProfile.IsOpen(w);
+            shopButtons[i].GetComponentInChildren<Text>().text = !PlayerProfile.IsOpen(w)
+                ? WeaponNames[i] + ": yopiq"
+                : PlayerProfile.TestMode
+                    ? WeaponNames[i] + ": cheksiz (sinov)"
+                    : WeaponNames[i] + " +1: " + PlayerProfile.AmmoPrice(w) + " tanga (bor: " + PlayerProfile.Ammo(w) + ")";
+        }
+    }
+
+    private void UpdateWeaponButtons()
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            var w = (PlayerProfile.Weapon)i;
+            float wait = session.Cooldown(w);
+            weaponButtons[i].interactable = PlayerProfile.IsOpen(w) && PlayerProfile.HasAmmo(w) && wait <= 0f;
+            weaponButtons[i].targetGraphic.color = session.Selected == w ? ButtonColor : SecondButtonColor;
+            weaponButtons[i].GetComponentInChildren<Text>().text = wait > 0f
+                ? WeaponNames[i] + " " + Mathf.CeilToInt(wait) + " s"
+                : PlayerProfile.TestMode ? WeaponNames[i] : WeaponNames[i] + " (" + PlayerProfile.Ammo(w) + ")";
+        }
     }
 
     private void BuildResult(RectTransform canvas)

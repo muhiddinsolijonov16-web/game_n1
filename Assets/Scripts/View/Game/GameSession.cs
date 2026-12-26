@@ -114,6 +114,20 @@ namespace Game.View
         private bool externalHud;
         private int level = 1;
         private bool resultSaved;
+        private WeaponLayer weapons;
+        private readonly float[] readyAt = new float[2];
+        private float matchClock;
+
+        /// <summary>Tanlangan qurol (null = oddiy askar).</summary>
+        public PlayerProfile.Weapon? Selected { get; private set; }
+
+        public float Cooldown(PlayerProfile.Weapon w) { return Mathf.Max(0f, readyAt[(int)w] - matchClock); }
+
+        public void Select(PlayerProfile.Weapon w)
+        {
+            if (Selected == w) Selected = null;
+            else if (PlayerProfile.IsOpen(w) && PlayerProfile.HasAmmo(w) && Cooldown(w) <= 0f) Selected = w;
+        }
 
         // ------------------------------------------------------------ tashqi UI uchun
 
@@ -237,6 +251,11 @@ namespace Game.View
             {
                 simulation.Tick(dt);
                 bot.Update();
+                if (!simulation.IsOver)
+                {
+                    matchClock += dt;
+                    weapons.Tick(dt);
+                }
             }
 
             SyncTerritories(dt);
@@ -248,6 +267,7 @@ namespace Game.View
                 if (HumanWon)
                 {
                     LevelProgress.Complete(level);
+                    PlayerProfile.AddCoins(PlayerProfile.RewardFor(level));
                 }
             }
 
@@ -313,6 +333,13 @@ namespace Game.View
                 humanPlayerId = 0;
             }
 
+            // Profil: o'yinchi qal'asiga qo'shimcha boshlang'ich askar
+            foreach (Territory territory in state.Territories)
+            {
+                if (territory.OwnerId == humanPlayerId)
+                    territory.Hp = Mathf.Min(config.MaxHp, territory.Hp + PlayerProfile.BonusHp);
+            }
+
             mapView.Build(map);
             if (!mapView.IsBuilt)
             {
@@ -359,6 +386,10 @@ namespace Game.View
             }
 
             simulation = new GameSimulation(config, state);
+            weapons = new WeaponLayer();
+            Selected = null;
+            matchClock = 0f;
+            readyAt[0] = readyAt[1] = 0f;
             bot = new BotController(simulation, config, Mathf.Max(0.1f, botThinkSeconds));
 
             soldierLayer = new SoldierLayer(
@@ -416,6 +447,12 @@ namespace Game.View
             {
                 dragArrow.Dispose();
                 dragArrow = null;
+            }
+
+            if (weapons != null)
+            {
+                weapons.Dispose();
+                weapons = null;
             }
 
             if (soldierLayer != null)
@@ -514,7 +551,8 @@ namespace Game.View
             }
 
             Territory from = state.Territories[fromId];
-            return from.OwnerId == humanPlayerId && from.IsNeighbor(toId);
+            return from.OwnerId == humanPlayerId
+                && (Selected == PlayerProfile.Weapon.Rocket || from.IsNeighbor(toId));
         }
 
         private void TrySend(int fromId, int toId)
@@ -530,16 +568,63 @@ namespace Game.View
                 return;
             }
 
+            if (Selected.HasValue)
+            {
+                Fire(Selected.Value, fromId, toId);
+                return;
+            }
+
             if (GameRules.SendableCount(config, state.Territories[fromId]) <= 0)
             {
                 ShowToast("Qal'ada askar yetarli emas");
                 return;
             }
 
+            int before = state.Soldiers.Count;
             if (!simulation.SendSoldiers(humanPlayerId, fromId, toId))
             {
                 ShowToast("Bu yo'nalishga yuborib bo'lmaydi");
+                return;
             }
+
+            // Profil: yangi chiqqan askarlarni tezlashtirish (botlarga ta'sir qilmaydi)
+            float speed = PlayerProfile.SpeedMultiplier;
+            for (int i = before; i < state.Soldiers.Count; i++)
+            {
+                SoldierInTransit soldier = state.Soldiers[i];
+                soldier.TotalTicks = Mathf.Max(1, Mathf.RoundToInt(soldier.TotalTicks / speed));
+                soldier.ElapsedTicks = Mathf.RoundToInt(soldier.ElapsedTicks / speed);
+            }
+        }
+
+        // Tank qo'shniga boradi va egallay oladi; raketa istalgan joyga uchadi, faqat zarar beradi
+        private void Fire(PlayerProfile.Weapon weapon, int fromId, int toId)
+        {
+            if (fromId == toId || !CanStartFrom(fromId) || !IsValidTarget(fromId, toId))
+            {
+                ShowToast("Bu yo'nalishga yuborib bo'lmaydi");
+                return;
+            }
+
+            bool rocket = weapon == PlayerProfile.Weapon.Rocket;
+            int damage = PlayerProfile.DamageOf(weapon);
+            GameSimulation match = simulation;
+            weapons.Launch(rocket, anchors[fromId], anchors[toId], () =>
+            {
+                Territory target = match.State.Territories[toId];
+                if (rocket)
+                {
+                    if (target.OwnerId != humanPlayerId) target.Hp = Mathf.Max(1, target.Hp - damage);
+                    return;
+                }
+
+                for (int i = 0; i < damage; i++)
+                    GameRules.ApplyArrival(match.State, config, humanPlayerId, toId);
+            });
+
+            PlayerProfile.UseAmmo(weapon);
+            readyAt[(int)weapon] = matchClock + (rocket ? 20f : 10f);
+            Selected = null;
         }
 
         private void ShowToast(string text)

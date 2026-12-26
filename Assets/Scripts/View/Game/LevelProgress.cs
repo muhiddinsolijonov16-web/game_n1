@@ -10,7 +10,7 @@ public static class LevelProgress
         Mathf.Clamp(PlayerPrefs.GetInt(Key, 1), 1, LevelCatalog.LevelCount);
 
     // Level ochiqmi?
-    public static bool IsUnlocked(int level) => level >= 1 && level <= Unlocked;
+    public static bool IsUnlocked(int level) => level >= 1 && (PlayerProfile.TestMode ? level <= LevelCatalog.LevelCount : level <= Unlocked);
 
     // Yutganda chaqiriladi: keyingi levelni ochadi
     public static void Complete(int level)
