@@ -99,7 +99,7 @@ public sealed class WeaponLayer : System.IDisposable
             if (s.Time < s.Duration) continue;
 
             shots.RemoveAt(i);
-            Object.Destroy(s.Body.gameObject);
+            if (s.Body != null) Object.Destroy(s.Body.gameObject);
             Explode(s.To, s.Tank == null ? 2.2f : 1.3f); // raketa portlashi kattaroq
             s.OnHit();
         }
@@ -108,6 +108,11 @@ public sealed class WeaponLayer : System.IDisposable
         for (int i = blasts.Count - 1; i >= 0; i--)
         {
             Blast b = blasts[i];
+            if (b.View == null) // sahna yopilganda obyekt allaqachon o'chgan bo'lishi mumkin
+            {
+                blasts.RemoveAt(i);
+                continue;
+            }
             b.Time += dt;
             int frame = (int)(b.Time / 0.7f * 8f);
             if (frame >= 8)
@@ -176,9 +181,10 @@ public sealed class WeaponLayer : System.IDisposable
 
     public void Dispose()
     {
-        foreach (Shot s in shots) Object.Destroy(s.Body.gameObject);
+        // Play to'xtaganda Unity obyektlarni bizdan oldin o'chirishi mumkin
+        foreach (Shot s in shots) if (s.Body != null) Object.Destroy(s.Body.gameObject);
         shots.Clear();
-        foreach (Blast b in blasts) Object.Destroy(b.View.gameObject);
+        foreach (Blast b in blasts) if (b.View != null) Object.Destroy(b.View.gameObject);
         blasts.Clear();
         foreach (Sprite c in cells.Values) Object.Destroy(c);
         Object.Destroy(square);

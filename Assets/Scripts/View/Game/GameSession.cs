@@ -149,8 +149,14 @@ namespace Game.View
             simulation.State.Territories[fromId].Hp -= PlayerProfile.CostOf(weapon);
             int damage = PlayerProfile.DamageOf(weapon);
             GameSimulation match = simulation;
+            GameAudio.Play(weapon == PlayerProfile.Weapon.Rocket ? "rocket" : "tank");
             weapons.Launch(weapon == PlayerProfile.Weapon.Rocket, anchors[fromId], anchors[toId], ColorOfOwner(humanPlayerId),
-                () => GameRules.ApplyStrike(match.State, config, humanPlayerId, toId, damage));
+                () =>
+                {
+                    GameAudio.Play("explosion");
+                    GameAudio.Vibrate(80);
+                    GameRules.ApplyStrike(match.State, config, humanPlayerId, toId, damage);
+                });
             PlayerProfile.UseAmmo(weapon);
             Armed = null;
         }
@@ -562,6 +568,12 @@ namespace Game.View
 
                 if (territory.OwnerId != shownOwner[i])
                 {
+                    // hudud qo'ldan ketsa telefon titraydi (shownOwner - oldingi egasi)
+                    if (shownOwner[i] == humanPlayerId && territory.OwnerId != humanPlayerId)
+                    {
+                        GameAudio.Vibrate(120);
+                    }
+
                     shownOwner[i] = territory.OwnerId;
                     mapView.SetOwner(i, territory.OwnerId);
                     Color target = mapView.GetOwnerColor(territory.OwnerId);
@@ -676,6 +688,8 @@ namespace Game.View
                 ShowToast("Bu yo'nalishga yuborib bo'lmaydi");
                 return;
             }
+
+            GameAudio.Play("send");
 
             // Profil: yangi chiqqan askarlarni tezlashtirish (botlarga ta'sir qilmaydi)
             float speed = PlayerProfile.SpeedMultiplier;

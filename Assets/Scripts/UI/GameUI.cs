@@ -109,6 +109,7 @@ public sealed class GameUI : MonoBehaviour
     private void ShowMenu()
     {
         session.Paused = true;
+        GameAudio.MenuMusic();
         bool canContinue = matchStarted && !session.IsOver;
         levelsButton.SetActive(canContinue);
         settings.SetActive(false);
@@ -134,12 +135,14 @@ public sealed class GameUI : MonoBehaviour
         result.SetActive(false);
         hud.SetActive(true);
         session.Paused = false;
+        GameAudio.BattleMusic();
     }
 
     /// <summary>Level tanlash ekrani: joriy level sariq, yopiqlari qulflangan.</summary>
     private void ShowLevels()
     {
         session.Paused = true;
+        GameAudio.MenuMusic();
         for (int i = 0; i < levelButtons.Length; i++)
         {
             bool open = LevelProgress.IsUnlocked(i + 1);
@@ -194,6 +197,12 @@ public sealed class GameUI : MonoBehaviour
         ((RectTransform)levelsResultButton.transform).anchoredPosition = new Vector2(0f, hasNext ? -370f : -280f);
         ((Image)againButton.targetGraphic).sprite = ArtSprite(hasNext ? "res_blue" : "res_gold");
         result.SetActive(true);
+        GameAudio.StopMusic();
+        if (session.HumanWon && !session.HumanEliminated)
+        {
+            GameAudio.Play("win");
+            GameAudio.Play("firework");
+        }
         fireworks.SetActive(session.HumanWon && !session.HumanEliminated);
     }
 
@@ -307,6 +316,15 @@ public sealed class GameUI : MonoBehaviour
         BuildLevels((RectTransform)canvasObject.transform);
         BuildProfile((RectTransform)canvasObject.transform);
         BuildShop((RectTransform)canvasObject.transform);
+
+        // hamma tugmalarga bosilish ovozi (sozlamalar oynasi o'zinikini chaladi)
+        foreach (Button b in canvasObject.GetComponentsInChildren<Button>(true))
+        {
+            if (!b.transform.IsChildOf(settings.transform))
+            {
+                b.onClick.AddListener(GameAudio.Click);
+            }
+        }
     }
 
     private void BuildHud()
@@ -417,7 +435,7 @@ public sealed class GameUI : MonoBehaviour
         Place((RectTransform)choose.transform, bottom, new Vector2(0f, 500f), new Vector2(300f, 80f));
         levelsButton = choose.gameObject;
 
-        BuildSettings(area);
+        settings = SettingsPanel.Build(area, font);
     }
 
     // Tepadagi panel: tanga, olmos va sozlamalar
@@ -461,34 +479,6 @@ public sealed class GameUI : MonoBehaviour
         button.targetGraphic = image;
         button.onClick.AddListener(onClick);
         return button;
-    }
-
-    // Sozlamalar oynasi: hozircha faqat ovoz
-    private void BuildSettings(RectTransform area)
-    {
-        Image dim = CreateImage(area, "Sozlamalar", DimColor);
-        dim.raycastTarget = true;
-        Stretch(dim.rectTransform, Vector2.zero, Vector2.one);
-        settings = dim.gameObject;
-        Vector2 center = new Vector2(0.5f, 0.5f);
-        AudioListener.volume = PlayerPrefs.GetInt("sound", 1);
-
-        Text label = null;
-        Button sound = CreateButton(dim.rectTransform, "Ovoz tugmasi", "", ButtonColor, 48, () =>
-        {
-            int on = 1 - PlayerPrefs.GetInt("sound", 1);
-            PlayerPrefs.SetInt("sound", on);
-            PlayerPrefs.Save();
-            AudioListener.volume = on;
-            label.text = on == 1 ? "Ovoz: yoqilgan" : "Ovoz: o'chirilgan";
-        });
-        Place((RectTransform)sound.transform, center, new Vector2(0f, 80f), new Vector2(620f, 140f));
-        label = sound.GetComponentInChildren<Text>();
-        label.text = AudioListener.volume > 0f ? "Ovoz: yoqilgan" : "Ovoz: o'chirilgan";
-
-        Button close = CreateButton(dim.rectTransform, "Yopish tugmasi", "Yopish", SecondButtonColor, 48, () => settings.SetActive(false));
-        Place((RectTransform)close.transform, center, new Vector2(0f, -100f), new Vector2(620f, 130f));
-        settings.SetActive(false);
     }
 
     /// <summary>
@@ -662,7 +652,11 @@ public sealed class GameUI : MonoBehaviour
             float top = 552f + i * 112.5f;
             upgradeButtons[i] = HotSpot(page, "Sotib olish " + i, size, new Rect(32f, top, 582f, 108f), () =>
             {
-                if (PlayerProfile.TryBuy(upgrade)) RefreshProfile();
+                if (PlayerProfile.TryBuy(upgrade))
+                {
+                    GameAudio.Play("upgrade");
+                    RefreshProfile();
+                }
             });
             upgradeTexts[i] = ArtText(page, size, new Rect(228f, top + 14f, 300f, 80f), 40, TextAnchor.MiddleLeft);
             upgradeCoins[i] = CoinIcon(upgradeTexts[i].rectTransform, 40f);
@@ -726,7 +720,11 @@ public sealed class GameUI : MonoBehaviour
             float top = 566f + i * 195f;
             shopButtons[i] = HotSpot(page, WeaponNames[i], size, new Rect(30f, top, 590f, 172f), () =>
             {
-                if (PlayerProfile.TryBuyAmmo(w)) RefreshShop();
+                if (PlayerProfile.TryBuyAmmo(w))
+                {
+                    GameAudio.Play("coin");
+                    RefreshShop();
+                }
             });
             shopTexts[i] = ArtText(page, size, new Rect(292f, top + 45f, 210f, 80f), 42, TextAnchor.MiddleLeft);
             shopPriceCoins[i] = CoinIcon(shopTexts[i].rectTransform, 40f);
