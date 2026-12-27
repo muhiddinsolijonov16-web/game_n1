@@ -9,7 +9,7 @@ namespace Game.View
 
         public const int WalkFrames = 4;
 
-        private static readonly Sprite[][] walk = new Sprite[10][];
+        private static readonly Sprite[][] walk = new Sprite[20][];
 
         /// <summary>
         /// Yurish kadrlari (bitta rasmda yonma-yon 4 ta). back = orqadan ko'rinish
@@ -17,27 +17,47 @@ namespace Game.View
         /// </summary>
         public static Sprite[] Walk(int owner, bool back)
         {
-            string who = owner >= 0 && owner <= 3 ? owner.ToString() : "neutral";
-            int index = (owner >= 0 && owner <= 3 ? owner + 1 : 0) + (back ? 5 : 0);
+            owner = PlayerProfile.ColorIndexOf(owner);
+            string who = owner >= 0 && owner <= 8 ? owner.ToString() : "neutral";
+            int index = (owner >= 0 && owner <= 8 ? owner + 1 : 0) + (back ? 10 : 0);
             if (walk[index] == null)
             {
                 Texture2D texture = Resources.Load<Texture2D>("Units/" + (back ? "walkback_" : "walk_") + who);
                 if (texture == null)
                 {
-                    return back ? Walk(owner, false) : null;
+                    return back ? LoadFront(who, index - 10) : null;
                 }
 
-                float width = texture.width / (float)WalkFrames;
-                walk[index] = new Sprite[WalkFrames];
-                for (int i = 0; i < WalkFrames; i++)
-                {
-                    walk[index][i] = Sprite.Create(
-                        texture, new Rect(i * width, 0f, width, texture.height),
-                        new Vector2(0.5f, 0.05f), texture.height);
-                }
+                walk[index] = Cut(texture);
             }
 
             return walk[index];
+        }
+
+        // orqadan ko'rinish bo'lmasa, oldidan ko'rinish
+        private static Sprite[] LoadFront(string who, int index)
+        {
+            if (walk[index] == null)
+            {
+                Texture2D texture = Resources.Load<Texture2D>("Units/walk_" + who);
+                if (texture != null) walk[index] = Cut(texture);
+            }
+
+            return walk[index];
+        }
+
+        private static Sprite[] Cut(Texture2D texture)
+        {
+            float width = texture.width / (float)WalkFrames;
+            var frames = new Sprite[WalkFrames];
+            for (int i = 0; i < WalkFrames; i++)
+            {
+                frames[i] = Sprite.Create(
+                    texture, new Rect(i * width, 0f, width, texture.height),
+                    new Vector2(0.5f, 0.05f), texture.height);
+            }
+
+            return frames;
         }
 
         /// <summary>-1 = neytral, 0-3 = o'yinchilar. Rasm topilmasa null. Sprite balandligi 1 birlik.</summary>

@@ -157,7 +157,6 @@ namespace Game.View
                     GameAudio.Vibrate(80);
                     GameRules.ApplyStrike(match.State, config, humanPlayerId, toId, damage);
                 });
-            PlayerProfile.UseAmmo(weapon);
             Armed = null;
         }
 
@@ -360,6 +359,7 @@ namespace Game.View
                 {
                     LevelProgress.Complete(level);
                     PlayerProfile.AddCoins(PlayerProfile.RewardFor(level));
+                    PlayerProfile.AwardGems(level);
                 }
             }
 
@@ -432,6 +432,7 @@ namespace Game.View
                     territory.Hp = Mathf.Min(config.MaxHp, territory.Hp + PlayerProfile.BonusHp);
             }
 
+            PlayerProfile.LockSkinForMatch();
             mapView.Build(map);
             if (!mapView.IsBuilt)
             {

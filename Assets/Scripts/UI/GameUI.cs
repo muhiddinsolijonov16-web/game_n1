@@ -30,9 +30,10 @@ public sealed class GameUI : MonoBehaviour
     private Button[] upgradeButtons;
     private GameObject shop;
     private Text shopCoins;
-    private readonly Button[] shopButtons = new Button[2];
-    private readonly Text[] shopTexts = new Text[2];
-    private readonly Text[] shopCounts = new Text[2];
+    private Text shopGems;
+    private readonly Image[] skinCards = new Image[9];
+    private readonly Text[] skinTexts = new Text[9];
+    private readonly Image[] skinCoins = new Image[9];
     private readonly Button[] weaponButtons = new Button[2];
     private Button selector;
     private GameObject selectorMenu;
@@ -55,7 +56,6 @@ public sealed class GameUI : MonoBehaviour
     private GameObject fireworks;
     private Text resultReward;
     private readonly Image[] upgradeCoins = new Image[4];
-    private readonly Image[] shopPriceCoins = new Image[2];
     private Button againButton;
     private Button levelsResultButton;
     private Button[] levelButtons;
@@ -114,7 +114,7 @@ public sealed class GameUI : MonoBehaviour
         levelsButton.SetActive(canContinue);
         settings.SetActive(false);
         menuCoinText.text = PlayerProfile.Coins.ToString("N0").Replace(",", " ");
-        menuGemText.text = PlayerPrefs.GetInt("gems", 0).ToString();
+        menuGemText.text = PlayerProfile.Gems.ToString();
 
         levels.SetActive(false);
         profile.SetActive(false);
@@ -707,29 +707,48 @@ public sealed class GameUI : MonoBehaviour
         RefreshShop();
     }
 
+    // Do'kon: 9 ta skin (3 x 3)
     private void BuildShop(RectTransform canvas)
     {
         var size = new Vector2(655f, 1199f);
         RectTransform page = ArtScreen(canvas, "Shop", "shop_bg", size, out shop);
 
-        shopCoins = CoinBalance(page, size, 520f);
+        // rasmdagi eski qatorlarni yopadigan panel
+        Image panel = CreateImage(page, "Panel", new Color(0.04f, 0.10f, 0.24f, 0.97f));
+        PlaceOnArt(panel.rectTransform, size, new Rect(14f, 146f, 627f, 850f));
 
-        for (int i = 0; i < 2; i++)
+        shopGems = ArtText(page, size, new Rect(34f, 156f, 300f, 40f), 40, TextAnchor.MiddleLeft);
+        shopGems.color = new Color(0.45f, 0.90f, 1f, 1f);
+        shopCoins = CoinBalance(page, size, 156f);
+
+        for (int i = 0; i < PlayerProfile.SkinNames.Length; i++)
         {
-            var w = (PlayerProfile.Weapon)i;
-            float top = 566f + i * 195f;
-            shopButtons[i] = HotSpot(page, WeaponNames[i], size, new Rect(30f, top, 590f, 172f), () =>
+            int skin = i;
+            float left = 26f + (i % 3) * 204f;
+            float top = 208f + (i / 3) * 260f;
+            var box = new Rect(left, top, 196f, 250f);
+
+            Button card = HotSpot(page, PlayerProfile.SkinNames[i], size, box, () =>
             {
-                if (PlayerProfile.TryBuyAmmo(w))
+                if (PlayerProfile.TryWear(skin))
                 {
                     GameAudio.Play("coin");
                     RefreshShop();
                 }
             });
-            shopTexts[i] = ArtText(page, size, new Rect(292f, top + 45f, 210f, 80f), 42, TextAnchor.MiddleLeft);
-            shopPriceCoins[i] = CoinIcon(shopTexts[i].rectTransform, 40f);
-            shopCounts[i] = ArtText(page, size, new Rect(505f, top + 45f, 100f, 80f), 80, TextAnchor.MiddleCenter);
-            shopCounts[i].color = new Color(1f, 0.82f, 0.28f, 1f);
+            skinCards[i] = (Image)card.targetGraphic;
+
+            ArtText(page, size, new Rect(left, top + 6f, 196f, 36f), 30, TextAnchor.MiddleCenter).text =
+                PlayerProfile.SkinNames[i];
+
+            var picture = CreateRect(page, "Qal'a rasmi");
+            PlaceOnArt(picture, size, new Rect(left + 30f, top + 46f, 136f, 147f));
+            RawImage image = picture.gameObject.AddComponent<RawImage>();
+            image.texture = Resources.Load<Texture2D>("Bases/base_" + i);
+            image.raycastTarget = false;
+
+            skinTexts[i] = ArtText(page, size, new Rect(left, top + 200f, 196f, 42f), 30, TextAnchor.MiddleCenter);
+            skinCoins[i] = CoinIcon(skinTexts[i].rectTransform, 30f);
         }
 
         HotSpot(page, "Orqaga tugmasi", size, new Rect(116f, 1010f, 424f, 128f), ShowMenu);
@@ -739,16 +758,30 @@ public sealed class GameUI : MonoBehaviour
     private void RefreshShop()
     {
         shopCoins.text = PlayerProfile.Coins.ToString();
-        for (int i = 0; i < 2; i++)
+        shopGems.text = "Olmos: " + PlayerProfile.Gems;
+
+        for (int i = 0; i < PlayerProfile.SkinNames.Length; i++)
         {
-            var w = (PlayerProfile.Weapon)i;
-            bool open = PlayerProfile.IsOpen(w);
-            string info = !open ? "yopiq" : PlayerProfile.TestMode ? "cheksiz (sinov)" : "+1: " + PlayerProfile.AmmoPrice(w);
-            shopTexts[i].text = WeaponNames[i] + ":\n<color=#FFD24A>" + info + "</color>";
-            shopCounts[i].text = !open ? "" : PlayerProfile.TestMode ? "\u221E" : PlayerProfile.Ammo(w).ToString();
-            CoinAfterLastLine(shopTexts[i], shopPriceCoins[i], open && !PlayerProfile.TestMode);
-            shopButtons[i].interactable = open;
-            shopButtons[i].targetGraphic.color = open ? Color.clear : new Color(0f, 0f, 0f, 0.45f);
+            bool selected = PlayerProfile.Skin == i;
+            bool bought = PlayerProfile.IsBought(i);
+            bool gems = i == PlayerProfile.MilitarySkin;
+
+            string state = selected ? "Tanlangan"
+                : bought ? "Tanlash"
+                : PlayerProfile.SkinPrice(i) + (gems ? " olmos" : "");
+            skinTexts[i].text = state;
+            skinTexts[i].color = selected ? new Color(0.49f, 0.99f, 0.23f, 1f)
+                : gems && !bought ? shopGems.color : Color.white;
+            skinCards[i].color = selected ? new Color(0.85f, 0.65f, 0.10f, 0.75f) : new Color(0f, 0f, 0f, 0.35f);
+
+            // tanga belgisi faqat tangaga sotiladiganlarda
+            bool coin = !selected && !bought && !gems;
+            skinCoins[i].gameObject.SetActive(coin);
+            if (coin)
+            {
+                RectTransform rect = skinCoins[i].rectTransform;
+                rect.anchoredPosition = new Vector2(skinTexts[i].preferredWidth / 2f + 20f, 0f);
+            }
         }
     }
 

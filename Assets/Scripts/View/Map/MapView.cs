@@ -375,8 +375,24 @@ namespace Game.View
             UpdateDots(v);
         }
 
+        // 4-8 ranglar (skinlar): binafsha, to'q sariq, qora, oltin, harbiy
+        private static readonly Color[] skinColors =
+        {
+            new Color(0.58f, 0.30f, 0.90f, 1f),
+            new Color(0.98f, 0.52f, 0.10f, 1f),
+            new Color(0.22f, 0.23f, 0.28f, 1f),
+            new Color(1f, 0.84f, 0.35f, 1f),
+            new Color(0.48f, 0.50f, 0.27f, 1f)
+        };
+
         public Color GetOwnerColor(int ownerIndex)
         {
+            ownerIndex = PlayerProfile.ColorIndexOf(ownerIndex);
+            if (ownerIndex >= 4 && ownerIndex - 4 < skinColors.Length)
+            {
+                return skinColors[ownerIndex - 4];
+            }
+
             // Sahnada eski 3 ta rang saqlangan bo'lsa ham 4-o'yinchi sariq bo'ladi
             if (ownerIndex == 3 && (playerColors == null || playerColors.Length <= 3))
             {
@@ -584,12 +600,13 @@ namespace Game.View
             SetHp(v.Id, v.Hp);
         }
 
-        private readonly Sprite[] baseSprites = new Sprite[5];
+        private readonly Sprite[] baseSprites = new Sprite[10];
 
         /// <summary>-1 = neytral, 0-3 = o'yinchilar. Rasm topilmasa null (eski qal'a chiziladi).</summary>
         private Sprite BaseSprite(int owner)
         {
-            int index = owner >= 0 && owner <= 3 ? owner + 1 : 0;
+            owner = PlayerProfile.ColorIndexOf(owner);
+            int index = owner >= 0 && owner <= 8 ? owner + 1 : 0;
             if (baseSprites[index] == null)
             {
                 string file = index == 0 ? "Bases/base_neutral" : "Bases/base_" + (index - 1);

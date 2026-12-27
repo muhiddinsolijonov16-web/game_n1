@@ -11,7 +11,9 @@ public static class PlayerProfile
 
     public const int MaxLevel = 5;          // har bir kuchaytirishning eng yuqori darajasi
     public const float SpeedStep = 0.08f;   // har daraja tezlikka +8%
-    public const int PriceStep = 30;        // narx: 30, 60, 90, 120, 150
+    public const int PriceStep = 30;        // tezlik va jon: 30, 60, 90, 120, 150
+    public const int TankPriceStep = 60;    // tank: 60, 120, 180, 240, 300
+    public const int RocketPriceStep = 100; // raketa: 100, 200, 300, 400, 500
 
     private const string CoinsKey = "coins";
 
@@ -21,7 +23,8 @@ public static class PlayerProfile
         Mathf.Clamp(PlayerPrefs.GetInt("upgrade_" + upgrade, 0), 0, MaxLevel);
 
     // Keyingi daraja narxi
-    public static int PriceOf(Upgrade upgrade) => (LevelOf(upgrade) + 1) * PriceStep;
+    public static int PriceOf(Upgrade upgrade) => (LevelOf(upgrade) + 1) *
+        (upgrade == Upgrade.Rocket ? RocketPriceStep : upgrade == Upgrade.Tank ? TankPriceStep : PriceStep);
 
     public static float SpeedMultiplier => 1f + LevelOf(Upgrade.Speed) * SpeedStep;
     public static int BonusHp => LevelOf(Upgrade.StartHp);
@@ -51,31 +54,84 @@ public static class PlayerProfile
 
     public static int DamageOf(Weapon weapon) => weapon == Weapon.Tank
         ? 10 + LevelOf(Upgrade.Tank)
-        : 25 + LevelOf(Upgrade.Rocket);
+        : 10 + LevelOf(Upgrade.Rocket); // oxirgi darajada 15
 
     // Qurol otilganda o'z qal'angizdan ayiriladigan askar
     public static int CostOf(Weapon weapon) => weapon == Weapon.Tank ? 8 : 10;
 
-    public static int AmmoPrice(Weapon weapon) => weapon == Weapon.Tank ? 20 : 40;
-    public static int Ammo(Weapon weapon) => PlayerPrefs.GetInt("ammo_" + weapon, 0);
-    public static bool HasAmmo(Weapon weapon) => TestMode || Ammo(weapon) > 0;
+    // O'qlar bepul va cheksiz: qurol ochilgan bo'lsa bas (otganda faqat askar ketadi)
+    public static bool HasAmmo(Weapon weapon) => IsOpen(weapon);
 
-    public static bool TryBuyAmmo(Weapon weapon)
+    // ------------------------------------------------------------ olmos va skinlar
+
+    // 0-3 tekin ranglar, 4-7 tangaga, 8 (harbiy) olmosga
+    public static readonly string[] SkinNames =
+        { "Qizil", "Ko'k", "Yashil", "Sariq", "Binafsha", "To'q sariq", "Qora", "Oltin", "Harbiy" };
+    private static readonly int[] SkinPrices = { 0, 0, 0, 0, 200, 300, 500, 800, 50 };
+    public const int FreeSkins = 4;
+    public const int MilitarySkin = 8;
+    public const int GemsPerLevel = 5; // har bir level birinchi marta yutilganda
+
+    public static int Gems => PlayerPrefs.GetInt("gems", 0);
+
+    public static void AwardGems(int level)
     {
-        int price = TestMode ? 0 : AmmoPrice(weapon);
-        if (!IsOpen(weapon) || Coins < price) return false;
+        string key = "gem_level_" + level;
+        if (PlayerPrefs.GetInt(key, 0) == 1) return;
 
-        PlayerPrefs.SetInt(CoinsKey, Coins - price);
-        PlayerPrefs.SetInt("ammo_" + weapon, Ammo(weapon) + 1);
+        PlayerPrefs.SetInt(key, 1);
+        PlayerPrefs.SetInt("gems", Gems + GemsPerLevel);
+        PlayerPrefs.Save();
+    }
+
+    public static int SkinPrice(int skin) => SkinPrices[skin];
+    public static bool IsBought(int skin) => skin < FreeSkins || PlayerPrefs.GetInt("skin_" + skin, 0) == 1;
+    // sinov rejimida sotib olinmagan skinni ham kiyib ko'rsa bo'ladi
+    public static bool CanWear(int skin) => TestMode || IsBought(skin);
+
+    public static int Skin
+    {
+        get
+        {
+            int skin = Mathf.Clamp(PlayerPrefs.GetInt("skin", 0), 0, SkinNames.Length - 1);
+            return CanWear(skin) ? skin : 0;
+        }
+    }
+
+    // Tanlaydi; sotib olinmagan bo'lsa (va yetsa) sotib oladi
+    public static bool TryWear(int skin)
+    {
+        if (!CanWear(skin))
+        {
+            bool gems = skin == MilitarySkin;
+            int balance = gems ? Gems : Coins;
+            if (balance < SkinPrices[skin]) return false;
+
+            PlayerPrefs.SetInt(gems ? "gems" : CoinsKey, balance - SkinPrices[skin]);
+            PlayerPrefs.SetInt("skin_" + skin, 1);
+        }
+
+        PlayerPrefs.SetInt("skin", skin);
         PlayerPrefs.Save();
         return true;
     }
 
-    public static void UseAmmo(Weapon weapon)
+    // Match boshlanganda eslab qolinadi: o'yin o'rtasida rang aralashib ketmaydi
+    private static int matchSkin = -1;
+    public static void LockSkinForMatch() => matchSkin = Skin;
+
+    // Egasi (0 = o'yinchi, 1-3 = botlar) qaysi rangda chiziladi
+    public static int ColorIndexOf(int owner)
     {
-        if (TestMode) return;
-        PlayerPrefs.SetInt("ammo_" + weapon, Mathf.Max(0, Ammo(weapon) - 1));
-        PlayerPrefs.Save();
+        if (owner < 0 || owner > 3) return owner;
+        if (matchSkin < 0) matchSkin = Skin;
+        if (owner == 0) return matchSkin;
+
+        // bot o'yinchining rangiga (yoki juda o'xshashiga) tushsa, u qizil bo'ladi
+        bool same = owner == matchSkin
+            || (owner == 3 && (matchSkin == 5 || matchSkin == 7))
+            || (owner == 2 && matchSkin == MilitarySkin);
+        return same ? 0 : owner;
     }
 
     // Tanga yetsa sotib oladi va true qaytaradi
