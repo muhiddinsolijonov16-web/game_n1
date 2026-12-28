@@ -1,0 +1,58 @@
+using System.Collections.Concurrent;
+using System.Net.WebSockets;
+using Game.Core.Net;
+
+/// <summary>Bitta ulangan o'yinchi.</summary>
+public sealed class Peer(WebSocket socket)
+{
+    public ConcurrentQueue<NetCommand> Commands { get; } = new();
+    public volatile bool Closed;
+
+    /// <summary>Buyruqlarni o'qiydi. Noto'g'ri xabar tashlab yuboriladi.</summary>
+    public async Task ReceiveLoop(CancellationToken token)
+    {
+        var buffer = new byte[64];
+        try
+        {
+            while (socket.State == WebSocketState.Open)
+            {
+                var result = await socket.ReceiveAsync(buffer.AsMemory(), token);
+                if (result.MessageType == WebSocketMessageType.Close) break;
+                // juda katta xabar yuborgan mijoz uziladi
+                if (!result.EndOfMessage) break;
+                // navbat cheklangan: buyruq yog'dirib serverni to'ldirib bo'lmaydi
+                if (NetCommand.TryDecode(buffer[..result.Count], out var command) && Commands.Count < 16)
+                    Commands.Enqueue(command);
+            }
+        }
+        catch (Exception e) when (e is WebSocketException or OperationCanceledException) { }
+        finally { Closed = true; }
+    }
+
+    /// <summary>Xabar yuboradi. Sekin yoki uzilgan mijoz yopilgan deb belgilanadi.</summary>
+    public async Task Send(byte[] data)
+    {
+        if (Closed) return;
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            await socket.SendAsync(data.AsMemory(), WebSocketMessageType.Binary, true, timeout.Token);
+        }
+        catch (Exception e) when (e is WebSocketException or OperationCanceledException or ObjectDisposedException)
+        {
+            Closed = true;
+        }
+    }
+
+    /// <summary>O'yin tugagach ulanishni yopadi.</summary>
+    public async Task Close()
+    {
+        if (Closed) return;
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "tugadi", timeout.Token);
+        }
+        catch (Exception e) when (e is WebSocketException or OperationCanceledException or ObjectDisposedException) { }
+    }
+}

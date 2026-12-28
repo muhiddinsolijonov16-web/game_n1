@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- o'yin qoidalari Unity loyihasi bilan bitta manbadan olinadi -->
+    <Compile Include="../Assets/Scripts/Core/**/*.cs" LinkBase="Core" />
+  </ItemGroup>
+</Project>

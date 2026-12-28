@@ -119,50 +119,6 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &304203844
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 304203846}
-  - component: {fileID: 304203845}
-  m_Layer: 0
-  m_Name: Game
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 0
---- !u!114 &304203845
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 304203844}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 56b367323bfa9f740954e03efe1a55a1, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Game.View::Game.View.GameBootstrap
---- !u!4 &304203846
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 304203844}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &827346862
 GameObject:
   m_ObjectHideFlags: 0
@@ -265,7 +221,6 @@ MonoBehaviour:
   paddingTop: 2.7
   paddingBottom: 0.9
   paddingSide: 0.3
-  cameraZ: -10
 --- !u!1 &2136596499
 GameObject:
   m_ObjectHideFlags: 0
@@ -363,6 +318,8 @@ MonoBehaviour:
   castleSize: 1.5
   castleOffset: {x: 0, y: 0.32}
   castleBrightness: 0.85
+  baseArtSize: 2.1
+  cliffHeight: 0.45
   badgeOffset: {x: 0, y: 1.18}
   badgeHeight: 0.58
   badgeRimThickness: 0.04
@@ -454,11 +411,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 223f644cda3dce24ba10f86d853eb8ac, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameUI
-  gameTitle: HUDUDLAR JANGI
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
   - {fileID: 827346864}
-  - {fileID: 304203846}
   - {fileID: 2136596502}

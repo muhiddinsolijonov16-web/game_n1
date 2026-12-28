@@ -7,7 +7,7 @@ public static class PlayerProfile
     public enum Weapon { Tank, Rocket }
 
     // SINOV rejimi: hammasi ochiq va bepul. Chiqarishdan oldin false qiling!
-    public static readonly bool TestMode = true;
+    public static readonly bool TestMode = false;
 
     public const int MaxLevel = 5;          // har bir kuchaytirishning eng yuqori darajasi
     public const float SpeedStep = 0.08f;   // har daraja tezlikka +8%

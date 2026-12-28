@@ -9,3 +9,11 @@
 *.csproj
 *.sln
 *.slnx
+
+# online server (ildizdagi *.csproj qoidasidan istisno)
+!Server/Server.csproj
+!Server.TestClient/Server.TestClient.csproj
+Server/bin/
+Server/obj/
+Server.TestClient/bin/
+Server.TestClient/obj/
