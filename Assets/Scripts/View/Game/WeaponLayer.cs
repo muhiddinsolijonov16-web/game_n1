@@ -32,7 +32,7 @@ public sealed class WeaponLayer : System.IDisposable
         square = Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(0.5f, 0.5f), t.width);
     }
 
-    public void Launch(bool rocket, Vector2 from, Vector2 to, Color tankColor, System.Action onHit)
+    public void Launch(bool rocket, Vector2 from, Vector2 to, Color tankColor, System.Action onHit, float flightSeconds = 0f)
     {
         var body = new GameObject(rocket ? "Raketa" : "Tank").transform;
         Vector2 d = to - from;
@@ -76,6 +76,12 @@ public sealed class WeaponLayer : System.IDisposable
         var shot = new Shot { Body = body, From = from, To = to, OnHit = onHit, Tank = tank,
             Angle = 270f, Goal = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg,
             Duration = Mathf.Max(0.5f, d.magnitude / (rocket ? 5f : 1.5f)) };
+        // online: uchish vaqti serverdagidek, tank darrov nishonga qaraydi
+        if (flightSeconds > 0f)
+        {
+            shot.Duration = flightSeconds;
+            shot.Angle = shot.Goal;
+        }
         if (tank != null) Draw(shot, false);
         shots.Add(shot);
     }

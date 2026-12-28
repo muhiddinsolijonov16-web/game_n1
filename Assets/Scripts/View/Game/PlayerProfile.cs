@@ -120,12 +120,17 @@ public static class PlayerProfile
     private static int matchSkin = -1;
     public static void LockSkinForMatch() => matchSkin = Skin;
 
+    // Shu telefondagi o'yinchi raqami (offline'da 0, online'da server beradi)
+    public static int LocalPlayer = 0;
+
     // Egasi (0 = o'yinchi, 1-3 = botlar) qaysi rangda chiziladi
     public static int ColorIndexOf(int owner)
     {
         if (owner < 0 || owner > 3) return owner;
         if (matchSkin < 0) matchSkin = Skin;
-        if (owner == 0) return matchSkin;
+        // online'da 1-o'yinchi bo'lsangiz ham o'z skiningiz sizda ko'rinadi
+        if (owner == LocalPlayer) return matchSkin;
+        if (owner == 0) owner = LocalPlayer;
 
         // bot o'yinchining rangiga (yoki juda o'xshashiga) tushsa, u qizil bo'ladi
         bool same = owner == matchSkin

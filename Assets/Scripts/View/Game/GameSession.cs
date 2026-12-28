@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Game.Core;
+using Game.Core.Net;
 using UnityEngine;
 
 namespace Game.View
@@ -12,7 +13,7 @@ namespace Game.View
     /// HUD hozircha vaqtinchalik (OnGUI), 7-bosqichda almashtiriladi.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class GameSession : MonoBehaviour
+    public sealed partial class GameSession : MonoBehaviour
     {
         // ------------------------------------------------------------ sozlamalar
 
@@ -146,6 +147,14 @@ namespace Game.View
 
         private void Launch(PlayerProfile.Weapon weapon, int fromId, int toId)
         {
+            if (IsOnlineMatch)
+            {
+                // askar ayirish va zarbani server bajaradi
+                SendCommand(weapon == PlayerProfile.Weapon.Rocket ? CommandType.Rocket : CommandType.Tank, fromId, toId);
+                Armed = null;
+                return;
+            }
+
             simulation.State.Territories[fromId].Hp -= PlayerProfile.CostOf(weapon);
             int damage = PlayerProfile.DamageOf(weapon);
             GameSimulation match = simulation;
@@ -232,16 +241,38 @@ namespace Game.View
         /// <summary>Odam o'yinchi g'alaba qozondimi.</summary>
         public bool HumanWon
         {
-            get { return IsOver && !simulation.IsHumanEliminated && simulation.WinnerId == humanPlayerId; }
+            get { return IsOver && !HumanEliminated && WinnerId == humanPlayerId; }
         }
 
         /// <summary>Odam o'yinchi hamma hududini yo'qotdimi.</summary>
-        public bool HumanEliminated { get { return simulation != null && simulation.IsHumanEliminated; } }
+        public bool HumanEliminated
+        {
+            get
+            {
+                if (simulation == null) return false;
+                return IsOnlineMatch ? simulation.State.Players[humanPlayerId].IsEliminated : simulation.IsHumanEliminated;
+            }
+        }
 
         public bool HasMatch { get { return simulation != null; } }
-        public bool IsOver { get { return simulation != null && simulation.IsOver; } }
+        public bool IsOver
+        {
+            get
+            {
+                // online'da o'yin tugaganini faqat server aytadi
+                if (IsOnlineMatch) return Online == OnlineState.Finished;
+                return simulation != null && simulation.IsOver;
+            }
+        }
         public float SecondsLeft { get { return simulation != null ? Mathf.Max(0f, simulation.SecondsLeft) : 0f; } }
-        public int WinnerId { get { return simulation != null ? simulation.WinnerId : GameRules.NoWinner; } }
+        public int WinnerId
+        {
+            get
+            {
+                if (IsOnlineMatch) return onlineWinner;
+                return simulation != null ? simulation.WinnerId : GameRules.NoWinner;
+            }
+        }
         public int HumanPlayerId { get { return humanPlayerId; } }
         public int PlayerCount { get { return simulation != null ? simulation.State.Players.Count : 0; } }
 
@@ -326,13 +357,19 @@ namespace Game.View
 
         private void Update()
         {
+            PollOnline();
             if (simulation == null)
             {
                 return;
             }
 
             float dt = Mathf.Min(Time.deltaTime, Mathf.Max(0.01f, maxFrameSeconds));
-            if (Paused)
+            if (IsOnlineMatch)
+            {
+                // online'da pauza yo'q va qoidalar serverda hisoblanadi
+                weapons.Tick(dt);
+            }
+            else if (Paused)
             {
                 if (dragController != null && dragController.IsDragging)
                 {
@@ -368,7 +405,7 @@ namespace Game.View
                 soldierLayer.Sync(
                     simulation.State.Soldiers,
                     anchors,
-                    simulation.TickFraction,
+                    IsOnlineMatch ? OnlineTickOffset() : simulation.TickFraction,
                     ColorOfOwner);
             }
 
@@ -388,6 +425,7 @@ namespace Game.View
 
         private void OnDestroy()
         {
+            CloseClient();
             DisposeLayers();
         }
 
@@ -398,6 +436,11 @@ namespace Game.View
         {
             DisposeLayers();
             simulation = null;
+            CloseClient();
+            onlineMatch = null;
+            Online = OnlineState.Off;
+            humanPlayerId = 0;
+            PlayerProfile.LocalPlayer = 0;
 
             config = BuildConfig();
             LevelInfo info = LevelCatalog.Get(level);
@@ -432,12 +475,18 @@ namespace Game.View
                     territory.Hp = Mathf.Min(config.MaxHp, territory.Hp + PlayerProfile.BonusHp);
             }
 
+            SetupView(state);
+        }
+
+        /// <summary>Tayyor holat uchun xarita, askarlar va boshqaruvni quradi (offline va online uchun bir xil).</summary>
+        private bool SetupView(GameState state)
+        {
             PlayerProfile.LockSkinForMatch();
             mapView.Build(map);
             if (!mapView.IsBuilt)
             {
                 Debug.LogError("[GameSession] Xarita chizilmadi.");
-                return;
+                return false;
             }
 
             if (cameraFitter != null)
@@ -453,7 +502,7 @@ namespace Game.View
                 if (!mapView.TryGetCastleWorldPosition(i, out world))
                 {
                     Debug.LogError("[GameSession] " + i + "-hudud qal'asi topilmadi.");
-                    return;
+                    return false;
                 }
 
                 anchors[i] = new Vector2(world.x, world.y);
@@ -506,6 +555,7 @@ namespace Game.View
                 arrowFreeColor,
                 validColor,
                 arrowInvalidColor);
+            return true;
         }
 
         private GameConfig BuildConfig()
@@ -680,6 +730,13 @@ namespace Game.View
             if (GameRules.SendableCount(config, state.Territories[fromId]) <= 0)
             {
                 ShowToast("Qal'ada askar yetarli emas");
+                return;
+            }
+
+            if (IsOnlineMatch)
+            {
+                SendCommand(CommandType.Send, fromId, toId);
+                GameAudio.Play("send");
                 return;
             }
 

@@ -10,7 +10,7 @@ using UnityEngine.UI;
 /// </summary>
 [DisallowMultipleComponent]
 [RequireComponent(typeof(GameSession))]
-public sealed class GameUI : MonoBehaviour
+public sealed partial class GameUI : MonoBehaviour
 {
     private static readonly Color PanelColor = new Color(0.04f, 0.08f, 0.18f, 0.92f);
     private static readonly Color DimColor = new Color(0.02f, 0.05f, 0.12f, 0.80f);
@@ -85,6 +85,7 @@ public sealed class GameUI : MonoBehaviour
     private void Update()
     {
         ApplySafeArea();
+        UpdateOnline();
 
         if (!session.HasMatch)
         {
@@ -93,7 +94,7 @@ public sealed class GameUI : MonoBehaviour
 
         int left = Mathf.CeilToInt(session.SecondsLeft);
         timerText.text = string.Format("{0:00}:{1:00}", left / 60, left % 60);
-        soldiersText.text = "Level " + session.Level + "\nAskar: " + session.HumanSoldiers;
+        soldiersText.text = (session.IsOnlineMatch ? "Online" : "Level " + session.Level) + "\nAskar: " + session.HumanSoldiers;
         toastText.text = session.ToastText;
         UpdateControlBar();
         UpdateWeaponButtons();
@@ -108,6 +109,13 @@ public sealed class GameUI : MonoBehaviour
 
     private void ShowMenu()
     {
+        // online o'yindan menyuga chiqish = o'yinni tark etish
+        if (session.Online != GameSession.OnlineState.Off)
+        {
+            session.LeaveOnline();
+            matchStarted = false;
+        }
+        search.SetActive(false);
         session.Paused = true;
         GameAudio.MenuMusic();
         bool canContinue = matchStarted && !session.IsOver;
@@ -141,6 +149,12 @@ public sealed class GameUI : MonoBehaviour
     /// <summary>Level tanlash ekrani: joriy level sariq, yopiqlari qulflangan.</summary>
     private void ShowLevels()
     {
+        if (session.Online != GameSession.OnlineState.Off)
+        {
+            ShowMenu();
+            return;
+        }
+
         session.Paused = true;
         GameAudio.MenuMusic();
         for (int i = 0; i < levelButtons.Length; i++)
@@ -165,7 +179,8 @@ public sealed class GameUI : MonoBehaviour
     private void ShowResult()
     {
         int winner = session.WinnerId;
-        nextButton.SetActive(session.HumanWon && session.Level < LevelCatalog.LevelCount);
+        nextButton.SetActive(!session.IsOnlineMatch && session.HumanWon && session.Level < LevelCatalog.LevelCount);
+        levelsResultButton.GetComponentInChildren<Text>(true).text = session.IsOnlineMatch ? "Menyu" : "Levellar";
 
         if (session.HumanEliminated)
         {
@@ -185,7 +200,7 @@ public sealed class GameUI : MonoBehaviour
         }
 
         resultInfo.text = "Sizning hududingiz: " + session.ControlPercent(session.HumanPlayerId) + "%";
-        resultReward.gameObject.SetActive(session.HumanWon);
+        resultReward.gameObject.SetActive(session.HumanWon && !session.IsOnlineMatch);
         resultReward.text = "+" + PlayerProfile.RewardFor(session.Level);
         // g'alabada oltin oyna, aks holda qizil
         resultPanel.sprite = ArtSprite(session.HumanWon && !session.HumanEliminated ? "res_win" : "res_lose");
@@ -234,6 +249,12 @@ public sealed class GameUI : MonoBehaviour
 
     private void OnNewGame()
     {
+        if (session.IsOnlineMatch)
+        {
+            OnOnline();
+            return;
+        }
+
         session.NewMatch();
         ShowGame();
     }
@@ -273,7 +294,7 @@ public sealed class GameUI : MonoBehaviour
             Stretch(barParts[i].rectTransform, new Vector2(start, 0f), new Vector2(end, 1f));
             start = end;
 
-            string name = i == session.HumanPlayerId ? "Siz" : BotName(i);
+            string name = i == session.HumanPlayerId ? "Siz" : session.IsOnlineMatch ? "Raqib" : BotName(i);
             info += "<color=#" + ColorUtility.ToHtmlStringRGB(Color.Lerp(color, Color.white, 0.3f)) + ">"
                 + name + " " + percent + "%</color>    ";
         }
@@ -316,6 +337,7 @@ public sealed class GameUI : MonoBehaviour
         BuildLevels((RectTransform)canvasObject.transform);
         BuildProfile((RectTransform)canvasObject.transform);
         BuildShop((RectTransform)canvasObject.transform);
+        BuildSearch((RectTransform)canvasObject.transform);
 
         // hamma tugmalarga bosilish ovozi (sozlamalar oynasi o'zinikini chaladi)
         foreach (Button b in canvasObject.GetComponentsInChildren<Button>(true))
@@ -435,6 +457,7 @@ public sealed class GameUI : MonoBehaviour
         Place((RectTransform)choose.transform, bottom, new Vector2(0f, 500f), new Vector2(300f, 80f));
         levelsButton = choose.gameObject;
 
+        BuildOnlineButton(area);
         settings = SettingsPanel.Build(area, font);
     }
 
