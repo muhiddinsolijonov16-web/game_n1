@@ -22,6 +22,12 @@ namespace Game.View
             return (await Send(HttpMethod.Get, BaseUrl(socketUrl) + "/me", token)).State;
         }
 
+        /// <summary>Faqat bor hisobni oladi (404 = bunday kod yo'q).</summary>
+        public static Task<ProfileReply> Find(string socketUrl, string token)
+        {
+            return Send(HttpMethod.Get, BaseUrl(socketUrl) + "/me?existing=1", token);
+        }
+
         public static Task<ProfileReply> Rename(string socketUrl, string token, string name)
         {
             return Send(HttpMethod.Post, BaseUrl(socketUrl) + "/me/name?name=" + Uri.EscapeDataString(name), token);

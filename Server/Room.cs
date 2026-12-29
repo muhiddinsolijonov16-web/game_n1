@@ -85,7 +85,7 @@ public sealed class Room(Peer[] peers, ILogger log, Db db)
             Peer old = _peers[back.Slot];
             _peers[back.Slot] = back.Peer;
             _lostAt[back.Slot] = null;
-            await old.Close();
+            _ = old.Close(); // o'yin sikli kutmaydi
             await SendStart(back.Slot, seed, territories);
             await SendOthers(back.Slot, [OpponentMessage, 1]);
         }
@@ -127,7 +127,7 @@ public sealed class Room(Peer[] peers, ILogger log, Db db)
         {
             _gone[slot] = true;
             match.Forfeit(slot);
-            await _peers[slot].Close();
+            _ = _peers[slot].Close();
         }
         return false;
     }
@@ -178,7 +178,7 @@ public sealed class Room(Peer[] peers, ILogger log, Db db)
         await SaveResult(places, winner, (float)clock.Elapsed.TotalSeconds);
         await Broadcast(Snapshot(match));
         await Broadcast([EndMessage, unchecked((byte)(sbyte)winner)]);
-        foreach (var peer in _peers) await peer.Close();
+        await Task.WhenAll(_peers.Select(p => p.Close()));
         log.LogInformation("O'yin tugadi: g'olib {Winner}", winner);
     }
 

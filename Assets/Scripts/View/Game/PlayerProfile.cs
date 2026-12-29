@@ -139,6 +139,36 @@ public static class PlayerProfile
         finally { Gate.Release(); }
     }
 
+    // Tiklash kodi: parol kabi, boshqalarga berilmaydi
+    public static string RecoveryCode => GameSession.Token;
+
+    // Koddagi hisobga o'tadi. Xato bo'lsa sababini qaytaradi, muvaffaqiyatda null
+    public static async Task<string> Restore(string code)
+    {
+        code = (code ?? string.Empty).Trim().ToLowerInvariant();
+        if (code.Length != 32 || !System.Linq.Enumerable.All(code, System.Uri.IsHexDigit))
+            return "Kod noto'g'ri";
+        if (code == GameSession.Token) return "Bu hozirgi hisobingiz";
+
+        await Gate.WaitAsync();
+        try
+        {
+            ProfileReply reply = await ProfileApi.Find(GameSession.ServerUrl, code);
+            if (reply.State == null)
+                return reply.Status == 404 ? "Bunday hisob topilmadi" : "Serverga ulanib bo'lmadi";
+
+            // eski hisobning mahalliy ma'lumotlari yangisiga o'tmasin
+            PlayerPrefs.SetString("player_token", code);
+            PlayerPrefs.DeleteKey(PendingKey);
+            PlayerPrefs.DeleteKey(SeqKey);
+            PlayerPrefs.DeleteKey(WonKey);
+            PlayerPrefs.DeleteKey(SkinKey);
+            Store(reply.State);
+            return null;
+        }
+        finally { Gate.Release(); }
+    }
+
     private static void Store(ProfileState state)
     {
         if (state == null) return;

@@ -26,12 +26,12 @@ public static class SettingsPanel
         Image window = MakeImage(dim.rectTransform, "Oyna", Window);
         window.raycastTarget = true;
         RectTransform box = window.rectTransform;
-        Put(box, Vector2.zero, new Vector2(900f, 1000f));
+        Put(box, Vector2.zero, new Vector2(900f, 1340f));
 
-        MakeText(box, font, "SOZLAMALAR", 70, TextAnchor.MiddleCenter, new Vector2(0f, 390f), 800f).color = Gold;
+        MakeText(box, font, "SOZLAMALAR", 70, TextAnchor.MiddleCenter, new Vector2(0f, 560f), 800f).color = Gold;
 
-        VolumeRow(box, font, "Musiqa", 220f, GameAudio.MusicVolume, v => GameAudio.MusicVolume = v);
-        Slider sfx = VolumeRow(box, font, "Ovoz effektlari", -20f, GameAudio.SfxVolume, v => GameAudio.SfxVolume = v);
+        VolumeRow(box, font, "Musiqa", 390f, GameAudio.MusicVolume, v => GameAudio.MusicVolume = v);
+        Slider sfx = VolumeRow(box, font, "Ovoz effektlari", 150f, GameAudio.SfxVolume, v => GameAudio.SfxVolume = v);
         // surgich qo'yib yuborilganda namuna ovozi
         var release = sfx.gameObject.AddComponent<EventTrigger>();
         var up = new EventTrigger.Entry { eventID = EventTriggerType.PointerUp };
@@ -39,7 +39,7 @@ public static class SettingsPanel
         release.triggers.Add(up);
 
         Text vibrationLabel = null;
-        Button vibration = MakeButton(box, font, "Titrash", Blue, new Vector2(0f, -220f), () =>
+        Button vibration = MakeButton(box, font, "Titrash", Blue, new Vector2(0f, -50f), () =>
         {
             GameAudio.Vibration = !GameAudio.Vibration;
             vibrationLabel.text = VibrationText();
@@ -51,7 +51,34 @@ public static class SettingsPanel
         vibrationLabel.text = VibrationText();
         PaintVibration(vibrationLabel);
 
-        MakeButton(box, font, "Yopish", Gray, new Vector2(0f, -390f), () =>
+        Text status = MakeText(box, font, "", 34, TextAnchor.MiddleCenter, new Vector2(0f, -460f), 800f);
+        status.color = Gold;
+
+        MakeButton(box, font, "Tiklash kodini nusxalash", Blue, new Vector2(0f, -210f), () =>
+        {
+            GameAudio.Click();
+            GUIUtility.systemCopyBuffer = PlayerProfile.RecoveryCode;
+            status.text = "Nusxalandi. Kodni hech kimga bermang!";
+        });
+
+        // hisob almashadi, shuning uchun ikki marta bosish kerak
+        float confirmUntil = 0f;
+        MakeButton(box, font, "Koddan tiklash", Gray, new Vector2(0f, -370f), async () =>
+        {
+            GameAudio.Click();
+            if (Time.unscaledTime > confirmUntil)
+            {
+                confirmUntil = Time.unscaledTime + 5f;
+                status.text = "Kodni nusxalab, yana bir marta bosing";
+                return;
+            }
+            confirmUntil = 0f;
+            status.text = "Tekshirilmoqda...";
+            string error = await PlayerProfile.Restore(GUIUtility.systemCopyBuffer);
+            if (status != null) status.text = error ?? "Tiklandi. O'yinni qayta oching";
+        });
+
+        MakeButton(box, font, "Yopish", Gray, new Vector2(0f, -560f), () =>
         {
             GameAudio.Click();
             PlayerPrefs.Save();

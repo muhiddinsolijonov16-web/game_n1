@@ -1,11 +1,25 @@
 using System.Collections.Concurrent;
 using System.Net.WebSockets;
+using System.Threading.Channels;
 using Game.Core;
 using Game.Core.Net;
 
 /// <summary>Bitta ulangan o'yinchi.</summary>
-public sealed class Peer(WebSocket socket, string token, ProfileState profile)
+public sealed class Peer
 {
+    private readonly WebSocket socket;
+    // har bir o'yinchining o'z yuborish navbati: sekin internet o'yin siklini to'xtatmaydi
+    private readonly Channel<byte[]> _outbox = Channel.CreateBounded<byte[]>(64);
+    private readonly Task _pump;
+
+    public Peer(WebSocket socket, string token, ProfileState profile)
+    {
+        this.socket = socket;
+        Token = token;
+        Profile = profile;
+        _pump = Pump();
+    }
+
     // mijozdan keladigan "o'yinni tark etdim" xabari (1 bayt)
     private const byte LeaveMessage = 9;
     // bir soniyada bundan ko'p xabar yuborgan mijoz uziladi
@@ -15,14 +29,14 @@ public sealed class Peer(WebSocket socket, string token, ProfileState profile)
     public int Players { get; init; } = 2;
 
     /// <summary>Qurilmani tanish uchun (qayta ulanishda). Bu hali hisob emas.</summary>
-    public string Token { get; } = token;
+    public string Token { get; }
     public volatile bool Left;
 
     /// <summary>Do'st bilan o'ynamoqchi bo'lsa, uning ID si; tasodifiy raqib uchun null.</summary>
     public long? FriendId { get; init; }
 
     /// <summary>Bazadagi o'yinchi; mehmon yoki baza yo'q bo'lsa null.</summary>
-    public ProfileState Profile { get; } = profile;
+    public ProfileState Profile { get; }
     /// <summary>Raqib tanlashda ishlatiladigan reyting.</summary>
     public int Rating => Profile?.Rating ?? Economy.StartRating;
 
@@ -58,33 +72,53 @@ public sealed class Peer(WebSocket socket, string token, ProfileState profile)
             }
         }
         catch (Exception e) when (e is WebSocketException or OperationCanceledException) { }
-        finally { Closed = true; }
+        finally
+        {
+            Closed = true;
+            _outbox.Writer.TryComplete();
+            await _pump; // soket yuborish tugamasdan yo'q qilinmasin
+        }
     }
 
-    /// <summary>Xabar yuboradi. Sekin yoki uzilgan mijoz yopilgan deb belgilanadi.</summary>
-    public async Task Send(byte[] data)
+    /// <summary>Xabarni navbatga qo'yadi va kutmaydi. Navbati to'lgan mijoz uziladi.</summary>
+    public Task Send(byte[] data)
     {
-        if (Closed) return;
+        if (!Closed && !_outbox.Writer.TryWrite(data) && !_outbox.Reader.Completion.IsCompleted
+            && _outbox.Reader.Count >= 64)
+        {
+            Closed = true;
+            socket.Abort();
+        }
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Navbatdagi xabarlar yuborilgach ulanishni yopadi.</summary>
+    public async Task Close()
+    {
+        _outbox.Writer.TryComplete();
+        // juda sekin mijoz uchun cheksiz kutilmaydi
+        if (await Task.WhenAny(_pump, Task.Delay(TimeSpan.FromSeconds(4))) != _pump) socket.Abort();
+    }
+
+    // navbatni bittalab yuboradi (soketda bir vaqtda faqat bitta yuborish bo'ladi)
+    private async Task Pump()
+    {
         try
         {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-            await socket.SendAsync(data.AsMemory(), WebSocketMessageType.Binary, true, timeout.Token);
+            await foreach (var data in _outbox.Reader.ReadAllAsync())
+            {
+                if (Closed) return;
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                await socket.SendAsync(data.AsMemory(), WebSocketMessageType.Binary, true, timeout.Token);
+            }
+            if (Closed) return;
+            using var closing = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "tugadi", closing.Token);
         }
-        catch (Exception e) when (e is WebSocketException or OperationCanceledException or ObjectDisposedException)
+        catch (Exception e) when (e is WebSocketException or OperationCanceledException or ObjectDisposedException
+            or InvalidOperationException or IOException)
         {
             Closed = true;
         }
-    }
-
-    /// <summary>O'yin tugagach ulanishni yopadi.</summary>
-    public async Task Close()
-    {
-        if (Closed) return;
-        try
-        {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-            await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "tugadi", timeout.Token);
-        }
-        catch (Exception e) when (e is WebSocketException or OperationCanceledException or ObjectDisposedException) { }
     }
 }

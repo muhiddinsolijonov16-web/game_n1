@@ -66,6 +66,8 @@ app.MapGet("/me", async (HttpRequest request) =>
     if (db is null) return Results.StatusCode(503);
     string token = TokenOf(request);
     if (token is null) return Results.Unauthorized();
+    // ?existing=1: kod bilan tiklash. Noto'g'ri kod yangi hisob ochmasligi kerak
+    if (request.Query["existing"] == "1" && !await db.Exists(token)) return Results.NotFound();
     var profile = await Account(request.HttpContext, token);
     return profile is null ? Results.StatusCode(429) : ProfileText(profile);
 });
@@ -77,7 +79,8 @@ app.MapPost("/me/name", async (HttpRequest request) =>
     if (token is null) return Results.Unauthorized();
 
     string name = request.Query["name"].ToString().Trim();
-    if (name.Length is < 3 or > 16 || !name.All(c => char.IsLetterOrDigit(c) || c is ' ' or '_' or '\'' or '’'))
+    if (name.Length is < 3 or > 16 || !name.All(c => char.IsLetterOrDigit(c) || c is ' ' or '_' or '\'' or '’')
+        || !NameFilter.IsAllowed(name))
         return Results.BadRequest();
 
     var profile = await Account(request.HttpContext, token);
