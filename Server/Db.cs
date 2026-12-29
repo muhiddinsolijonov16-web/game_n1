@@ -45,7 +45,9 @@ public sealed class Db(string connectionString)
                 to_id    bigint not null,
                 accepted boolean not null default false,
                 primary key (from_id, to_id)
-            )
+            );
+            alter table players add column if not exists google_sub text;
+            create unique index if not exists players_google on players (google_sub)
             """);
         await command.ExecuteNonQueryAsync();
     }
@@ -84,6 +86,85 @@ public sealed class Db(string connectionString)
             LastClaim = reader.GetInt64(11),
             Rating = reader.GetInt32(12)
         };
+    }
+
+    public enum LinkResult { Ok, OtherAccount, AnotherGoogle }
+
+    /// <summary>
+    /// Qurilmadagi hisobga Google'ni ulaydi. Google boshqa hisobda bo'lsa, switchAccount = true
+    /// bo'lgandagina qurilma o'sha hisobga o'tkaziladi.
+    /// </summary>
+    public async Task<LinkResult> LinkGoogle(string token, string sub, bool switchAccount)
+    {
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(token));
+        await using var connection = await _source.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+
+        long me = 0, owner = 0;
+        string? mine = null;
+        await using (var select = new NpgsqlCommand(
+            "select id, google_sub, token_hash = $1 from players where token_hash = $1 or google_sub = $2 order by id for update",
+            connection, transaction))
+        {
+            select.Parameters.AddWithValue(hash);
+            select.Parameters.AddWithValue(sub);
+            await using var reader = await select.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                long id = reader.GetInt64(0);
+                string? linked = reader.IsDBNull(1) ? null : reader.GetString(1);
+                if (reader.GetBoolean(2)) { me = id; mine = linked; }
+                if (linked == sub) owner = id;
+            }
+        }
+
+        if (owner == 0)
+        {
+            if (mine is not null) return LinkResult.AnotherGoogle;
+            await using var link = new NpgsqlCommand(
+                "update players set google_sub = $2 where id = $1", connection, transaction);
+            link.Parameters.AddWithValue(me);
+            link.Parameters.AddWithValue(sub);
+            await link.ExecuteNonQueryAsync();
+        }
+        else if (owner != me)
+        {
+            if (!switchAccount) return LinkResult.OtherAccount;
+            // token bitta: mehmon hisobidan olinib, Google hisobiga beriladi
+            await using var free = new NpgsqlCommand(
+                "update players set token_hash = $2 where id = $1", connection, transaction);
+            free.Parameters.AddWithValue(me);
+            free.Parameters.AddWithValue(RandomNumberGenerator.GetBytes(32));
+            await free.ExecuteNonQueryAsync();
+
+            await using var take = new NpgsqlCommand(
+                "update players set token_hash = $2 where id = $1", connection, transaction);
+            take.Parameters.AddWithValue(owner);
+            take.Parameters.AddWithValue(hash);
+            await take.ExecuteNonQueryAsync();
+        }
+
+        await transaction.CommitAsync();
+        return LinkResult.Ok;
+    }
+
+    /// <summary>Hisobni va unga tegishli hamma yozuvlarni butunlay o'chiradi.</summary>
+    public async Task Delete(long id)
+    {
+        await using var connection = await _source.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        foreach (string sql in new[]
+        {
+            "delete from friends where from_id = $1 or to_id = $1",
+            "delete from matches where first_id = $1 or second_id = $1",
+            "delete from players where id = $1"
+        })
+        {
+            await using var command = new NpgsqlCommand(sql, connection, transaction);
+            command.Parameters.AddWithValue(id);
+            await command.ExecuteNonQueryAsync();
+        }
+        await transaction.CommitAsync();
     }
 
     public async Task Rename(long id, string name)

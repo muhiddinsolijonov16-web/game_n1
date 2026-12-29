@@ -28,6 +28,18 @@ namespace Game.View
             return Send(HttpMethod.Get, BaseUrl(socketUrl) + "/me?existing=1", token);
         }
 
+        /// <summary>409 = Google boshqa hisobda; 403 = bu hisobda boshqa Google bor.</summary>
+        public static Task<ProfileReply> LinkGoogle(string socketUrl, string token, string idToken, bool switchAccount)
+        {
+            string url = BaseUrl(socketUrl) + "/me/google" + (switchAccount ? "?switch=1" : "");
+            return Send(HttpMethod.Post, url, token, idToken);
+        }
+
+        public static async Task<int> DeleteAccount(string socketUrl, string token)
+        {
+            return (await Send(HttpMethod.Post, BaseUrl(socketUrl) + "/me/delete", token)).Status;
+        }
+
         public static Task<ProfileReply> Rename(string socketUrl, string token, string name)
         {
             return Send(HttpMethod.Post, BaseUrl(socketUrl) + "/me/name?name=" + Uri.EscapeDataString(name), token);
@@ -87,13 +99,14 @@ namespace Game.View
             return (uri.Scheme == "wss" ? "https://" : "http://") + uri.Authority;
         }
 
-        private static async Task<ProfileReply> Send(HttpMethod method, string url, string token)
+        private static async Task<ProfileReply> Send(HttpMethod method, string url, string token, string googleToken = null)
         {
             try
             {
                 using (var request = new HttpRequestMessage(method, url))
                 {
                     request.Headers.Add("X-Token", token);
+                    if (googleToken != null) request.Headers.Add("X-Google-Token", googleToken);
                     using (HttpResponseMessage response = await Http.SendAsync(request))
                     {
                         var reply = new ProfileReply { Status = (int)response.StatusCode };

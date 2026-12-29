@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading.RateLimiting;
 using Game.Core;
 using Game.Core.Net;
@@ -50,6 +52,8 @@ else
 }
 
 var lobby = new Lobby(app.Logger, db);
+var google = new GoogleToken(Environment.GetEnvironmentVariable("GOOGLE_CLIENT_ID")
+    ?? "369980863099-0fbfodp5buetbaruq4da6jak77i3j0v2.apps.googleusercontent.com");
 
 // hisobni topadi yoki yaratadi; bitta IP dan juda ko'p yangi hisob ochib bo'lmaydi (null)
 async Task<ProfileState> Account(HttpContext context, string token)
@@ -88,6 +92,53 @@ app.MapPost("/me/name", async (HttpRequest request) =>
     await db.Rename(profile.Id, name);
     profile.Name = name;
     return ProfileText(profile);
+});
+
+// ?switch=1: Google boshqa hisobga ulangan bo'lsa, shu qurilmani o'sha hisobga o'tkazadi
+app.MapPost("/me/google", async (HttpRequest request) =>
+{
+    if (db is null) return Results.StatusCode(503);
+    string token = TokenOf(request);
+    if (token is null) return Results.Unauthorized();
+    string idToken = request.Headers["X-Google-Token"].ToString();
+    if (idToken.Length is 0 or > 4096) return Results.BadRequest();
+
+    string nonce = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token))).ToLowerInvariant();
+    string sub;
+    try { sub = await google.Verify(idToken, nonce); }
+    catch (Exception e)
+    {
+        app.Logger.LogError(e, "Google kalitlari olinmadi");
+        return Results.StatusCode(503);
+    }
+    if (sub is null) return Results.Unauthorized();
+
+    if (await Account(request.HttpContext, token) is null) return Results.StatusCode(429);
+    var result = await db.LinkGoogle(token, sub, request.Query["switch"] == "1");
+    if (result == Db.LinkResult.OtherAccount) return Results.Conflict();
+    if (result == Db.LinkResult.AnotherGoogle) return Results.StatusCode(403);
+    return ProfileText(await db.GetOrCreate(token));
+});
+
+app.MapPost("/me/delete", async (HttpRequest request) =>
+{
+    if (db is null) return Results.StatusCode(503);
+    string token = TokenOf(request);
+    if (token is null) return Results.Unauthorized();
+    if (await db.Exists(token)) await db.Delete((await db.GetOrCreate(token)).Id);
+    return Results.Ok();
+});
+
+// Play Store talabi: hisobni o'yinsiz ham o'chirishni so'rash mumkin bo'lgan sahifa
+app.MapGet("/delete-account", () =>
+{
+    string email = Environment.GetEnvironmentVariable("CONTACT_EMAIL") ?? "(email sozlanmagan)";
+    return Results.Text(
+        "Ordenix (Uznovagames): hisobni o'chirish\n\n" +
+        "O'yin ichida: Sozlamalar > Hisobni o'chirish.\n" +
+        "O'yin o'rnatilmagan bo'lsa, " + email + " manziliga o'yindagi ismingiz va ID raqamingizni yuboring.\n\n" +
+        "Profil, tanga, olmos, reyting, do'stlar va o'yinlar tarixi butunlay o'chiriladi.\n",
+        "text/plain; charset=utf-8");
 });
 
 app.MapGet("/leaderboard", async (HttpRequest request) =>

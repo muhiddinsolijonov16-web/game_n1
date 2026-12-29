@@ -26,12 +26,12 @@ public static class SettingsPanel
         Image window = MakeImage(dim.rectTransform, "Oyna", Window);
         window.raycastTarget = true;
         RectTransform box = window.rectTransform;
-        Put(box, Vector2.zero, new Vector2(900f, 1340f));
+        Put(box, Vector2.zero, new Vector2(900f, 1660f));
 
-        MakeText(box, font, "SOZLAMALAR", 70, TextAnchor.MiddleCenter, new Vector2(0f, 560f), 800f).color = Gold;
+        MakeText(box, font, "SOZLAMALAR", 70, TextAnchor.MiddleCenter, new Vector2(0f, 740f), 800f).color = Gold;
 
-        VolumeRow(box, font, "Musiqa", 390f, GameAudio.MusicVolume, v => GameAudio.MusicVolume = v);
-        Slider sfx = VolumeRow(box, font, "Ovoz effektlari", 150f, GameAudio.SfxVolume, v => GameAudio.SfxVolume = v);
+        VolumeRow(box, font, "Musiqa", 570f, GameAudio.MusicVolume, v => GameAudio.MusicVolume = v);
+        Slider sfx = VolumeRow(box, font, "Ovoz effektlari", 330f, GameAudio.SfxVolume, v => GameAudio.SfxVolume = v);
         // surgich qo'yib yuborilganda namuna ovozi
         var release = sfx.gameObject.AddComponent<EventTrigger>();
         var up = new EventTrigger.Entry { eventID = EventTriggerType.PointerUp };
@@ -39,7 +39,7 @@ public static class SettingsPanel
         release.triggers.Add(up);
 
         Text vibrationLabel = null;
-        Button vibration = MakeButton(box, font, "Titrash", Blue, new Vector2(0f, -50f), () =>
+        Button vibration = MakeButton(box, font, "Titrash", Blue, new Vector2(0f, 130f), () =>
         {
             GameAudio.Vibration = !GameAudio.Vibration;
             vibrationLabel.text = VibrationText();
@@ -51,10 +51,10 @@ public static class SettingsPanel
         vibrationLabel.text = VibrationText();
         PaintVibration(vibrationLabel);
 
-        Text status = MakeText(box, font, "", 34, TextAnchor.MiddleCenter, new Vector2(0f, -460f), 800f);
+        Text status = MakeText(box, font, "", 34, TextAnchor.MiddleCenter, new Vector2(0f, -610f), 800f);
         status.color = Gold;
 
-        MakeButton(box, font, "Tiklash kodini nusxalash", Blue, new Vector2(0f, -210f), () =>
+        Button copy = MakeButton(box, font, "Kodni nusxalash", Blue, new Vector2(-185f, -190f), () =>
         {
             GameAudio.Click();
             GUIUtility.systemCopyBuffer = PlayerProfile.RecoveryCode;
@@ -63,7 +63,7 @@ public static class SettingsPanel
 
         // hisob almashadi, shuning uchun ikki marta bosish kerak
         float confirmUntil = 0f;
-        MakeButton(box, font, "Koddan tiklash", Gray, new Vector2(0f, -370f), async () =>
+        Button restore = MakeButton(box, font, "Koddan tiklash", Gray, new Vector2(185f, -190f), async () =>
         {
             GameAudio.Click();
             if (Time.unscaledTime > confirmUntil)
@@ -78,7 +78,53 @@ public static class SettingsPanel
             if (status != null) status.text = error ?? "Tiklandi. O'yinni qayta oching";
         });
 
-        MakeButton(box, font, "Yopish", Gray, new Vector2(0f, -560f), () =>
+        Narrow(copy);
+        Narrow(restore);
+
+        float switchUntil = 0f;
+        bool busy = false;
+        MakeButton(box, font, "Google bilan kirish", Blue, new Vector2(0f, -340f), async () =>
+        {
+            GameAudio.Click();
+            if (busy) return;
+            busy = true;
+            bool switching = Time.unscaledTime < switchUntil;
+            switchUntil = 0f;
+            status.text = "Kutilmoqda...";
+            string error = switching
+                ? await PlayerProfile.SwitchToGoogle()
+                : await PlayerProfile.SignInWithGoogle();
+            busy = false;
+            if (status == null) return;
+            if (error == PlayerProfile.GoogleHasOtherAccount)
+            {
+                switchUntil = Time.unscaledTime + 30f;
+                status.text = "Google'da boshqa hisob bor. O'tish uchun yana bosing";
+                return;
+            }
+            status.text = error ?? "Google ulandi. O'yinni qayta oching";
+        });
+
+        float deleteUntil = 0f;
+        MakeButton(box, font, "Hisobni o'chirish", Gray, new Vector2(0f, -490f), async () =>
+        {
+            GameAudio.Click();
+            if (busy) return;
+            if (Time.unscaledTime > deleteUntil)
+            {
+                deleteUntil = Time.unscaledTime + 5f;
+                status.text = "Hammasi o'chadi! Tasdiqlash uchun yana bosing";
+                return;
+            }
+            deleteUntil = 0f;
+            busy = true;
+            status.text = "O'chirilmoqda...";
+            string error = await PlayerProfile.DeleteAccount();
+            busy = false;
+            if (status != null) status.text = error ?? "Hisob o'chirildi. O'yinni qayta oching";
+        });
+
+        MakeButton(box, font, "Yopish", Gray, new Vector2(0f, -730f), () =>
         {
             GameAudio.Click();
             PlayerPrefs.Save();
@@ -87,6 +133,15 @@ public static class SettingsPanel
 
         root.SetActive(false);
         return root;
+    }
+
+    // yonma-yon turadigan yarim enli tugma
+    private static void Narrow(Button button)
+    {
+        ((RectTransform)button.transform).sizeDelta = new Vector2(350f, 130f);
+        Text label = button.GetComponentInChildren<Text>();
+        label.fontSize = 36;
+        label.rectTransform.sizeDelta = new Vector2(340f, 80f);
     }
 
     private static string VibrationText()

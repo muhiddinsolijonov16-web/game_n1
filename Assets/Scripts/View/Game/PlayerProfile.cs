@@ -157,16 +157,77 @@ public static class PlayerProfile
             if (reply.State == null)
                 return reply.Status == 404 ? "Bunday hisob topilmadi" : "Serverga ulanib bo'lmadi";
 
-            // eski hisobning mahalliy ma'lumotlari yangisiga o'tmasin
             PlayerPrefs.SetString("player_token", code);
-            PlayerPrefs.DeleteKey(PendingKey);
-            PlayerPrefs.DeleteKey(SeqKey);
-            PlayerPrefs.DeleteKey(WonKey);
-            PlayerPrefs.DeleteKey(SkinKey);
+            ForgetLocal();
             Store(reply.State);
             return null;
         }
         finally { Gate.Release(); }
+    }
+
+    private static string googleIdToken; // tasdiq kutayotgan token
+
+    /// <summary>Google boshqa hisobga ulangan: SwitchToGoogle bilan o'tish mumkin.</summary>
+    public const string GoogleHasOtherAccount = "other";
+
+    // Google bilan kiradi. Muvaffaqiyatda null
+    public static async Task<string> SignInWithGoogle()
+    {
+        GoogleAuth.Result auth = await GoogleAuth.SignIn(GameSession.Token);
+        if (auth.IdToken == null) return auth.Error;
+        googleIdToken = auth.IdToken;
+        // offline mukofotlar avval hozirgi hisobga yoziladi
+        await Sync();
+        return await SendGoogle(false);
+    }
+
+    // Google'ga ulangan hisobga o'tadi
+    public static Task<string> SwitchToGoogle() => SendGoogle(true);
+
+    private static async Task<string> SendGoogle(bool switchAccount)
+    {
+        if (googleIdToken == null) return "Qaytadan kiring";
+        await Gate.WaitAsync();
+        try
+        {
+            ProfileReply reply = await ProfileApi.LinkGoogle(
+                GameSession.ServerUrl, GameSession.Token, googleIdToken, switchAccount);
+            if (reply.Status == 409) return GoogleHasOtherAccount;
+            googleIdToken = null;
+            if (reply.Status == 403) return "Bu hisobga boshqa Google ulangan";
+            if (reply.Status == 401) return "Google tasdiqlanmadi";
+            if (reply.State == null) return "Serverga ulanib bo'lmadi";
+            if (switchAccount) ForgetLocal();
+            Store(reply.State);
+            return null;
+        }
+        finally { Gate.Release(); }
+    }
+
+    // Serverdagi hisobni o'chiradi va toza mehmon hisobidan boshlaydi
+    public static async Task<string> DeleteAccount()
+    {
+        await Gate.WaitAsync();
+        try
+        {
+            int status = await ProfileApi.DeleteAccount(GameSession.ServerUrl, GameSession.Token);
+            if (status != 200) return "O'chirib bo'lmadi, keyinroq urinib ko'ring";
+            PlayerPrefs.DeleteKey("player_token");
+            PlayerPrefs.DeleteKey(CacheKey);
+            ForgetLocal();
+            PlayerPrefs.Save();
+            return null;
+        }
+        finally { Gate.Release(); }
+    }
+
+    // eski hisobning mahalliy ma'lumotlari yangisiga o'tmasin
+    private static void ForgetLocal()
+    {
+        PlayerPrefs.DeleteKey(PendingKey);
+        PlayerPrefs.DeleteKey(SeqKey);
+        PlayerPrefs.DeleteKey(WonKey);
+        PlayerPrefs.DeleteKey(SkinKey);
     }
 
     private static void Store(ProfileState state)
