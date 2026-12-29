@@ -2,7 +2,7 @@
 /// <summary>
 /// Raqib kutayotganlar navbati va davom etayotgan o'yinlar. Uzilgan o'yinchi token orqali o'z o'yiniga qaytadi.
 /// </summary>
-public sealed class Lobby(ILogger log)
+public sealed class Lobby(ILogger log, Db db)
 {
     private readonly object _gate = new();
     private readonly List<Peer> _queue = new();
@@ -35,7 +35,7 @@ public sealed class Lobby(ILogger log)
                 // eng uzoq kutgan birinchi o'ynaydi
                 opponent = _queue[0];
                 _queue.RemoveAt(0);
-                room = new Room(opponent, peer, log);
+                room = new Room(opponent, peer, log, db);
                 _playing[opponent.Token] = (room, 0);
                 _playing[peer.Token] = (room, 1);
                 _ = Task.Run(() => Play(room));

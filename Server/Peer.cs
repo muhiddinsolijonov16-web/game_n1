@@ -3,7 +3,7 @@ using System.Net.WebSockets;
 using Game.Core.Net;
 
 /// <summary>Bitta ulangan o'yinchi.</summary>
-public sealed class Peer(WebSocket socket, string token)
+public sealed class Peer(WebSocket socket, string token, Profile profile)
 {
     // mijozdan keladigan "o'yinni tark etdim" xabari (1 bayt)
     private const byte LeaveMessage = 9;
@@ -11,6 +11,9 @@ public sealed class Peer(WebSocket socket, string token)
     /// <summary>Qurilmani tanish uchun (qayta ulanishda). Bu hali hisob emas.</summary>
     public string Token { get; } = token;
     public volatile bool Left;
+
+    /// <summary>Bazadagi o'yinchi; mehmon yoki baza yo'q bo'lsa null.</summary>
+    public Profile Profile { get; } = profile;
     public ConcurrentQueue<NetCommand> Commands { get; } = new();
     public volatile bool Closed;
 

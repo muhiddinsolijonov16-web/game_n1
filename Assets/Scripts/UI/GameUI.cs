@@ -294,7 +294,7 @@ public sealed partial class GameUI : MonoBehaviour
             Stretch(barParts[i].rectTransform, new Vector2(start, 0f), new Vector2(end, 1f));
             start = end;
 
-            string name = i == session.HumanPlayerId ? "Siz" : session.IsOnlineMatch ? "Raqib" : BotName(i);
+            string name = i == session.HumanPlayerId ? "Siz" : session.IsOnlineMatch ? session.OpponentName : BotName(i);
             info += "<color=#" + ColorUtility.ToHtmlStringRGB(Color.Lerp(color, Color.white, 0.3f)) + ">"
                 + name + " " + percent + "%</color>    ";
         }
@@ -338,6 +338,7 @@ public sealed partial class GameUI : MonoBehaviour
         BuildProfile((RectTransform)canvasObject.transform);
         BuildShop((RectTransform)canvasObject.transform);
         BuildSearch((RectTransform)canvasObject.transform);
+        BuildAccount((RectTransform)canvasObject.transform);
 
         // hamma tugmalarga bosilish ovozi (sozlamalar oynasi o'zinikini chaladi)
         foreach (Button b in canvasObject.GetComponentsInChildren<Button>(true))
@@ -458,6 +459,7 @@ public sealed partial class GameUI : MonoBehaviour
         levelsButton = choose.gameObject;
 
         BuildOnlineButton(area);
+        BuildAccountButton(area);
         settings = SettingsPanel.Build(area, font);
     }
 

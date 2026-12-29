@@ -12,7 +12,7 @@ namespace Game.View
         public enum OnlineState { Off, Searching, Playing, Finished, Failed }
 
         // Telefonda sinash uchun localhost o'rniga noutbuk IP manzili yoziladi: ws://192.168.x.x:5000/ws
-        private const string ServerUrl = "ws://localhost:5000/ws";
+        public const string ServerUrl = "ws://localhost:5000/ws";
         private const float SilenceLimit = 4f;   // shuncha soniya holat kelmasa, aloqa uzilgan
         private const float ReconnectLimit = 14f; // server 15 soniya kutadi
         private const float SearchLimit = 60f;
@@ -28,6 +28,9 @@ namespace Game.View
 
         public OnlineState Online { get; private set; }
 
+        /// <summary>Raqibning ismi; server yubormasa "Raqib".</summary>
+        public string OpponentName { get; private set; }
+
         /// <summary>O'yin paytida aloqa uzilgan, qayta ulanishga urinilmoqda.</summary>
         public bool Reconnecting { get; private set; }
 
@@ -38,7 +41,7 @@ namespace Game.View
         public int SearchSeconds { get { return (int)(Time.unscaledTime - searchStarted); } }
 
         // Qurilmaning tasodifiy belgisi: server uzilgan o'yinchini shu orqali taniydi
-        private static string Token
+        public static string Token
         {
             get
             {
@@ -55,7 +58,7 @@ namespace Game.View
 
         private static OnlineClient Connect(bool resume)
         {
-            return new OnlineClient(ServerUrl + "?token=" + Token + (resume ? "&resume=1" : string.Empty));
+            return new OnlineClient(ServerUrl + (resume ? "?resume=1" : string.Empty), Token);
         }
 
         /// <summary>Hozir online o'yin ekranda (ketayotgan yoki tugagan).</summary>
@@ -101,6 +104,8 @@ namespace Game.View
                 else if (data.Length == 2 && data[0] == 3) FinishOnline((sbyte)data[1]);
                 else if (data.Length == 2 && data[0] == 4)
                     ShowToast(data[1] == 0 ? "Raqib uzildi, kutilmoqda..." : "Raqib qaytdi");
+                else if (data.Length > 1 && data[0] == 6)
+                    OpponentName = System.Text.Encoding.UTF8.GetString(data, 1, data.Length - 1);
                 else if (data.Length == 1 && data[0] == 5) FailOnline("O'yin allaqachon tugagan");
             }
 
@@ -155,6 +160,7 @@ namespace Game.View
             simulation = null;
             humanPlayerId = myId;
             PlayerProfile.LocalPlayer = myId;
+            OpponentName = "Raqib";
 
             // Server/Room.cs dagi sozlamalar bilan bir xil bo'lishi shart
             config = new GameConfig { SoldierSpeed = 1.2f, SendGapDistance = 1.02f };

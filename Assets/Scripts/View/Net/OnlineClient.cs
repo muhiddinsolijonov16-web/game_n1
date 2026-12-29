@@ -25,8 +25,9 @@ namespace Game.View
         /// <summary>Ulanish yopilgan yoki ulanib bo'lmagan.</summary>
         public bool Closed { get { return closed; } }
 
-        public OnlineClient(string url)
+        public OnlineClient(string url, string token = null)
         {
+            if (token != null) socket.Options.SetRequestHeader("X-Token", token);
             Task.Run(() => Run(url));
         }
 

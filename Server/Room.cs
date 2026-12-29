@@ -4,10 +4,11 @@ using Game.Core;
 using Game.Core.Net;
 
 /// <summary>Bitta 1v1 o'yin. Holatga faqat shu sikl tegadi.</summary>
-public sealed class Room(Peer first, Peer second, ILogger log)
+public sealed class Room(Peer first, Peer second, ILogger log, Db db)
 {
     // serverdan keladigan xabar turlari (birinchi bayt)
     private const byte StartMessage = 1, SnapshotMessage = 2, EndMessage = 3, OpponentMessage = 4;
+    private const byte OpponentNameMessage = 6;
     public const byte NoMatchMessage = 5;
 
     // uzilgan o'yinchi shuncha soniya ichida qaytmasa, yutqazadi
@@ -31,14 +32,26 @@ public sealed class Room(Peer first, Peer second, ILogger log)
         }
     }
 
-    private Task SendStart(int slot, int seed, int territories)
+    private async Task SendStart(int slot, int seed, int territories)
     {
         var start = new byte[7];
         start[0] = StartMessage;
         start[1] = (byte)slot;
         BinaryPrimitives.WriteInt32LittleEndian(start.AsSpan(2), seed);
         start[6] = (byte)territories;
-        return _peers[slot].Send(start);
+        await _peers[slot].Send(start);
+
+        string name = _peers[1 - slot].Profile?.Name;
+        if (name is not null) await _peers[slot].Send([OpponentNameMessage, .. System.Text.Encoding.UTF8.GetBytes(name)]);
+    }
+
+    private async Task SaveResult(int winner)
+    {
+        Profile a = _peers[0].Profile, b = _peers[1].Profile;
+        // ikkalasi ham hisobli bo'lsagina statistika yoziladi
+        if (db is null || a is null || b is null) return;
+        try { await db.SaveResult(a.Id, b.Id, winner < 0 ? null : _peers[winner].Profile.Id); }
+        catch (Exception e) { log.LogError(e, "Natija saqlanmadi"); }
     }
 
     /// <summary>Uzilganlarni belgilaydi. O'yin tugashi kerak bo'lsa g'olibni qaytaradi (-1 durang), aks holda null.</summary>
@@ -110,6 +123,7 @@ public sealed class Room(Peer first, Peer second, ILogger log)
         }
 
         int winner = forfeit ?? match.Simulation.WinnerId;
+        await SaveResult(winner); // mijoz profilni so'raganda yangi bo'lishi uchun oldin saqlanadi
         await Broadcast(Snapshot(match));
         await Broadcast([EndMessage, unchecked((byte)(sbyte)winner)]);
         foreach (var peer in _peers) await peer.Close();
