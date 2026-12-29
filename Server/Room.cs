@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using Game.Core;
 using Game.Core.Net;
 
@@ -6,9 +7,60 @@ using Game.Core.Net;
 public sealed class Room(Peer first, Peer second, ILogger log)
 {
     // serverdan keladigan xabar turlari (birinchi bayt)
-    private const byte StartMessage = 1, SnapshotMessage = 2, EndMessage = 3;
+    private const byte StartMessage = 1, SnapshotMessage = 2, EndMessage = 3, OpponentMessage = 4;
+    public const byte NoMatchMessage = 5;
+
+    // uzilgan o'yinchi shuncha soniya ichida qaytmasa, yutqazadi
+    private const double ReconnectSeconds = 15;
+
+    private readonly ConcurrentQueue<(int Slot, Peer Peer)> _rejoins = new();
+    private readonly double?[] _lostAt = new double?[2];
 
     private readonly Peer[] _peers = [first, second];
+
+    /// <summary>Qayta ulangan o'yinchini navbatga qo'yadi; o'yin sikli qabul qiladi.</summary>
+    public void Rejoin(int slot, Peer peer) => _rejoins.Enqueue((slot, peer));
+
+    /// <summary>O'yin tugagach kelib qolganlarga o'yin yo'qligini aytadi.</summary>
+    public async Task RejectLate()
+    {
+        while (_rejoins.TryDequeue(out var late))
+        {
+            await late.Peer.Send([NoMatchMessage]);
+            await late.Peer.Close();
+        }
+    }
+
+    private Task SendStart(int slot, int seed, int territories)
+    {
+        var start = new byte[7];
+        start[0] = StartMessage;
+        start[1] = (byte)slot;
+        BinaryPrimitives.WriteInt32LittleEndian(start.AsSpan(2), seed);
+        start[6] = (byte)territories;
+        return _peers[slot].Send(start);
+    }
+
+    /// <summary>Uzilganlarni belgilaydi. O'yin tugashi kerak bo'lsa g'olibni qaytaradi (-1 durang), aks holda null.</summary>
+    private async Task<int?> CheckConnections(double now)
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            if (!_peers[i].Closed) continue;
+            if (_peers[i].Left) return 1 - i; // o'zi chiqib ketgan: kutilmaydi
+            if (_lostAt[i] is null)
+            {
+                _lostAt[i] = now;
+                await _peers[1 - i].Send([OpponentMessage, 0]);
+            }
+        }
+
+        bool first = now - _lostAt[0] > ReconnectSeconds, second = now - _lostAt[1] > ReconnectSeconds;
+        if (first && second) return -1;
+        if (first) return 1;
+        if (second) return 0;
+        return null;
+    }
 
     /// <summary>Xarita yaratadi, o'yinni yuritadi va natijani yuboradi.</summary>
     public async Task Run()
@@ -23,24 +75,26 @@ public sealed class Room(Peer first, Peer second, ILogger log)
         state.Players[1] = new Player(1, false);
         var match = new OnlineMatch(config, state, new OnlineWeaponRules());
 
-        for (int i = 0; i < 2; i++)
-        {
-            var start = new byte[7];
-            start[0] = StartMessage;
-            start[1] = (byte)i;
-            BinaryPrimitives.WriteInt32LittleEndian(start.AsSpan(2), seed);
-            start[6] = (byte)territories;
-            await _peers[i].Send(start);
-        }
+        for (int i = 0; i < 2; i++) await SendStart(i, seed, territories);
         log.LogInformation("O'yin boshlandi: seed {Seed}", seed);
 
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(50));
         var clock = System.Diagnostics.Stopwatch.StartNew();
         double last = 0;
         int frame = 0;
-        while (!match.Simulation.IsOver && !_peers[0].Closed && !_peers[1].Closed)
+        int? forfeit = null;
+        while (!match.Simulation.IsOver && forfeit is null)
         {
             await timer.WaitForNextTickAsync();
+            while (_rejoins.TryDequeue(out var back))
+            {
+                Peer old = _peers[back.Slot];
+                _peers[back.Slot] = back.Peer;
+                _lostAt[back.Slot] = null;
+                await old.Close();
+                await SendStart(back.Slot, seed, territories);
+                await _peers[1 - back.Slot].Send([OpponentMessage, 1]);
+            }
             for (int i = 0; i < 2; i++)
                 while (_peers[i].Commands.TryDequeue(out var command))
                     match.Execute(i, command);
@@ -49,14 +103,13 @@ public sealed class Room(Peer first, Peer second, ILogger log)
             match.Tick((float)(now - last));
             last = now;
 
+            forfeit = await CheckConnections(now);
+
             // holat soniyasiga 10 marta yuboriladi
             if (++frame % 2 == 0) await Broadcast(Snapshot(match));
         }
 
-        // kimdir uzilsa, qolgan o'yinchi g'olib
-        int winner = _peers[0].Closed ? (_peers[1].Closed ? -1 : 1)
-            : _peers[1].Closed ? 0
-            : match.Simulation.WinnerId;
+        int winner = forfeit ?? match.Simulation.WinnerId;
         await Broadcast(Snapshot(match));
         await Broadcast([EndMessage, unchecked((byte)(sbyte)winner)]);
         foreach (var peer in _peers) await peer.Close();

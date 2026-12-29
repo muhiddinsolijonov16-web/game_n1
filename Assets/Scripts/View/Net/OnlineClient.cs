@@ -50,6 +50,14 @@ namespace Game.View
             catch (Exception) { closed = true; }
         }
 
+        /// <summary>Serverga "tark etdim" deb aytib, ulanishni yopadi.</summary>
+        public async void Leave()
+        {
+            Send(new byte[] { 9 });
+            await Task.Delay(500);
+            Dispose();
+        }
+
         private async Task Run(string url)
         {
             try

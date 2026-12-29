@@ -13,8 +13,10 @@ app.Map("/ws", async context =>
         return;
     }
     using var socket = await context.WebSockets.AcceptWebSocketAsync();
-    var peer = new Peer(socket);
-    lobby.Join(peer);
+    string token = context.Request.Query["token"].ToString();
+    if (token.Length is 0 or > 64) token = Guid.NewGuid().ToString("N");
+    var peer = new Peer(socket, token);
+    await lobby.Join(peer, context.Request.Query["resume"] == "1");
     await peer.ReceiveLoop(context.RequestAborted);
     lobby.Leave(peer);
 });

@@ -3,8 +3,14 @@ using System.Net.WebSockets;
 using Game.Core.Net;
 
 /// <summary>Bitta ulangan o'yinchi.</summary>
-public sealed class Peer(WebSocket socket)
+public sealed class Peer(WebSocket socket, string token)
 {
+    // mijozdan keladigan "o'yinni tark etdim" xabari (1 bayt)
+    private const byte LeaveMessage = 9;
+
+    /// <summary>Qurilmani tanish uchun (qayta ulanishda). Bu hali hisob emas.</summary>
+    public string Token { get; } = token;
+    public volatile bool Left;
     public ConcurrentQueue<NetCommand> Commands { get; } = new();
     public volatile bool Closed;
 
@@ -20,6 +26,7 @@ public sealed class Peer(WebSocket socket)
                 if (result.MessageType == WebSocketMessageType.Close) break;
                 // juda katta xabar yuborgan mijoz uziladi
                 if (!result.EndOfMessage) break;
+                if (result.Count == 1 && buffer[0] == LeaveMessage) { Left = true; break; }
                 // navbat cheklangan: buyruq yog'dirib serverni to'ldirib bo'lmaydi
                 if (NetCommand.TryDecode(buffer[..result.Count], out var command) && Commands.Count < 16)
                     Commands.Enqueue(command);

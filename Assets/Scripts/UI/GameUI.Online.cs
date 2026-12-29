@@ -41,13 +41,21 @@ public sealed partial class GameUI
         search.SetActive(true);
     }
 
+    private void OnlineFailedScreen(string reason)
+    {
+        menu.SetActive(false);
+        search.SetActive(true);
+        searchText.text = reason;
+    }
+
     private void UpdateOnline()
     {
         if (search.activeSelf)
         {
             if (session.Online == GameSession.OnlineState.Searching)
             {
-                searchText.text = "Raqib qidirilmoqda" + new string('.', 1 + (int)(Time.unscaledTime * 2f) % 3);
+                searchText.text = "Raqib qidirilmoqda" + new string('.', 1 + (int)(Time.unscaledTime * 2f) % 3)
+                    + "\n" + session.SearchSeconds + " soniya";
             }
             else if (session.Online == GameSession.OnlineState.Playing)
             {
@@ -56,15 +64,15 @@ public sealed partial class GameUI
             }
             else if (session.Online == GameSession.OnlineState.Failed)
             {
-                searchText.text = "Serverga ulanib bo'lmadi";
+                searchText.text = session.OnlineError;
             }
         }
         else if (session.Online == GameSession.OnlineState.Failed)
         {
             // o'yin paytida uzildi: menyuga qaytamiz
+            string reason = session.OnlineError; // ShowMenu online holatini tozalaydi
             ShowMenu();
-            search.SetActive(true);
-            searchText.text = "Aloqa uzildi";
+            OnlineFailedScreen(reason);
         }
     }
 }

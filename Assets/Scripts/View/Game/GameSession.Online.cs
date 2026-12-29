@@ -13,15 +13,50 @@ namespace Game.View
 
         // Telefonda sinash uchun localhost o'rniga noutbuk IP manzili yoziladi: ws://192.168.x.x:5000/ws
         private const string ServerUrl = "ws://localhost:5000/ws";
-        private const float SilenceLimit = 6f; // shuncha soniya holat kelmasa, aloqa uzilgan
+        private const float SilenceLimit = 4f;   // shuncha soniya holat kelmasa, aloqa uzilgan
+        private const float ReconnectLimit = 14f; // server 15 soniya kutadi
+        private const float SearchLimit = 60f;
 
         private OnlineClient client;
         private OnlineMatch onlineMatch;
         private float lastSnapshotTime;
         private int onlineWinner = GameRules.NoWinner;
+        private float searchStarted;
+        private float reconnectStarted;
+        private float nextAttempt;
         private readonly HashSet<int> seenStrikes = new HashSet<int>();
 
         public OnlineState Online { get; private set; }
+
+        /// <summary>O'yin paytida aloqa uzilgan, qayta ulanishga urinilmoqda.</summary>
+        public bool Reconnecting { get; private set; }
+
+        /// <summary>Failed holatining sababi, ekranda ko'rsatiladi.</summary>
+        public string OnlineError { get; private set; }
+
+        /// <summary>Raqib qidirishga ketgan soniyalar.</summary>
+        public int SearchSeconds { get { return (int)(Time.unscaledTime - searchStarted); } }
+
+        // Qurilmaning tasodifiy belgisi: server uzilgan o'yinchini shu orqali taniydi
+        private static string Token
+        {
+            get
+            {
+                string token = PlayerPrefs.GetString("player_token", string.Empty);
+                if (token.Length == 0)
+                {
+                    token = Guid.NewGuid().ToString("N");
+                    PlayerPrefs.SetString("player_token", token);
+                    PlayerPrefs.Save();
+                }
+                return token;
+            }
+        }
+
+        private static OnlineClient Connect(bool resume)
+        {
+            return new OnlineClient(ServerUrl + "?token=" + Token + (resume ? "&resume=1" : string.Empty));
+        }
 
         /// <summary>Hozir online o'yin ekranda (ketayotgan yoki tugagan).</summary>
         public bool IsOnlineMatch { get { return onlineMatch != null; } }
@@ -29,7 +64,8 @@ namespace Game.View
         public void SearchOnline()
         {
             LeaveOnline();
-            client = new OnlineClient(ServerUrl);
+            client = Connect(false);
+            searchStarted = Time.unscaledTime;
             Online = OnlineState.Searching;
             Application.runInBackground = true;
         }
@@ -37,7 +73,11 @@ namespace Game.View
         /// <summary>Ulanishni uzadi va offline holatiga qaytaradi.</summary>
         public void LeaveOnline()
         {
+            // o'yinni o'zi tark etsa, server 15 soniya kutib o'tirmaydi
+            if (client != null && Online == OnlineState.Playing) client.Leave();
+            client = Online == OnlineState.Playing ? null : client;
             CloseClient();
+            Reconnecting = false;
             Online = OnlineState.Off;
             if (onlineMatch != null) StartLevel(level);
         }
@@ -59,15 +99,54 @@ namespace Game.View
                 if (data.Length == 7 && data[0] == 1) BeginOnline(data[1], BitConverter.ToInt32(data, 2), data[6]);
                 else if (data.Length > 1 && data[0] == 2) ApplyOnlineSnapshot(data);
                 else if (data.Length == 2 && data[0] == 3) FinishOnline((sbyte)data[1]);
+                else if (data.Length == 2 && data[0] == 4)
+                    ShowToast(data[1] == 0 ? "Raqib uzildi, kutilmoqda..." : "Raqib qaytdi");
+                else if (data.Length == 1 && data[0] == 5) FailOnline("O'yin allaqachon tugagan");
             }
 
-            if (client == null) return;
-            bool silent = Online == OnlineState.Playing && Time.unscaledTime - lastSnapshotTime > SilenceLimit;
-            if (client.Closed || silent)
+            if (Online == OnlineState.Searching)
             {
-                CloseClient();
-                Online = OnlineState.Failed;
+                if (client.Closed) FailOnline("Serverga ulanib bo'lmadi");
+                else if (Time.unscaledTime - searchStarted > SearchLimit) FailOnline("Raqib topilmadi");
             }
+            else if (Online == OnlineState.Playing)
+            {
+                CheckConnection();
+            }
+        }
+
+        private void CheckConnection()
+        {
+            float now = Time.unscaledTime;
+            if (!Reconnecting)
+            {
+                if (client != null && !client.Closed && now - lastSnapshotTime <= SilenceLimit) return;
+                Reconnecting = true;
+                reconnectStarted = now;
+                nextAttempt = now;
+                CloseClient();
+            }
+
+            if (now - reconnectStarted > ReconnectLimit)
+            {
+                FailOnline("Aloqa uzildi");
+                return;
+            }
+
+            ShowToast("Aloqa uzildi, qayta ulanmoqda...");
+            // oldingi urinish javobsiz qolsa, 4 soniyadan keyin yangisi boshlanadi
+            if (now < nextAttempt || (client != null && !client.Closed && now < nextAttempt + 2f)) return;
+            CloseClient();
+            client = Connect(true);
+            nextAttempt = now + 2f;
+        }
+
+        private void FailOnline(string reason)
+        {
+            CloseClient();
+            Reconnecting = false;
+            OnlineError = reason;
+            Online = OnlineState.Failed;
         }
 
         private void BeginOnline(int myId, int mapSeed, int territoryCount)
@@ -87,8 +166,7 @@ namespace Game.View
 
             if (!SetupView(state))
             {
-                CloseClient();
-                Online = OnlineState.Failed;
+                FailOnline("Xaritani ochib bo'lmadi");
                 return;
             }
 
@@ -98,6 +176,7 @@ namespace Game.View
             onlineWinner = GameRules.NoWinner;
             resultSaved = true; // online'da level ochilmaydi va tanga berilmaydi
             lastSnapshotTime = Time.unscaledTime;
+            Reconnecting = false;
             Online = OnlineState.Playing;
         }
 
@@ -155,6 +234,7 @@ namespace Game.View
         private void FinishOnline(int winner)
         {
             onlineWinner = winner;
+            Reconnecting = false;
             Online = OnlineState.Finished;
             CloseClient();
         }
