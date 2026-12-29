@@ -19,14 +19,23 @@ namespace Game.Core
             || IsHumanEliminated
             || (State.Players.Count > 1 && GameRules.AliveCount(State) <= 1);
 
-        /// <summary>Odam o'yinchi hamma hududini yo'qotdimi (shunda o'yin darhol tugaydi).</summary>
+        /// <summary>
+        /// Offline: yagona odam o'yinchi hamma hududini yo'qotdimi (shunda o'yin darhol tugaydi).
+        /// Online'da odamlar bir nechta: bittasi chiqib qolsa, qolganlar o'ynayveradi.
+        /// </summary>
         public bool IsHumanEliminated
         {
             get
             {
+                int humans = 0;
+                bool eliminated = false;
                 foreach (Player player in State.Players)
-                    if (!player.IsBot && player.IsEliminated) return true;
-                return false;
+                {
+                    if (player.IsBot) continue;
+                    humans++;
+                    eliminated |= player.IsEliminated;
+                }
+                return humans == 1 && eliminated;
             }
         }
 

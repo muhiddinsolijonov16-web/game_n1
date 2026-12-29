@@ -57,6 +57,8 @@ namespace Game.Core
         {
             Territory target = state.Territories[toId];
             if (target.OwnerId == attackerId) return;
+            // o'yindan chiqqan o'yinchining havodagi quroli hudud egallamaydi
+            if (state.IsValidPlayer(attackerId) && state.Players[attackerId].IsEliminated) return;
 
             int left = target.Hp - damage;
             if (left > 0)
@@ -71,6 +73,19 @@ namespace Game.Core
             target.SpawnTicks = 0;
             if (loserId != Territory.Neutral && CountTerritories(state, loserId) == 0)
                 Eliminate(state, loserId);
+        }
+
+        /// <summary>O'yinni tark etgan o'yinchi: hududlari neytral bo'ladi, o'zi o'yindan chiqadi.</summary>
+        public static void Forfeit(GameState state, int playerId)
+        {
+            if (!state.IsValidPlayer(playerId) || state.Players[playerId].IsEliminated) return;
+            foreach (Territory territory in state.Territories)
+            {
+                if (territory.OwnerId != playerId) continue;
+                territory.OwnerId = Territory.Neutral;
+                territory.SpawnTicks = 0;
+            }
+            Eliminate(state, playerId);
         }
 
         /// <summary>O'yinchini o'yindan chiqaradi va yo'ldagi askarlarini o'chiradi.</summary>

@@ -79,6 +79,8 @@ namespace Game.View
 
                     // katta holat bir necha bo'lakda kelishi mumkin
                     message.Write(buffer, 0, result.Count);
+                    // haddan tashqari katta xabar (soxta server): ulanish uziladi
+                    if (message.Length > 65536) break;
                     if (!result.EndOfMessage) continue;
                     inbox.Enqueue(message.ToArray());
                     message.SetLength(0);

@@ -203,7 +203,7 @@ public sealed partial class GameUI : MonoBehaviour
         resultInfo.text = "Sizning hududingiz: " + session.ControlPercent(session.HumanPlayerId) + "%";
         if (session.IsOnlineMatch)
             resultInfo.text += "\nReyting: " + session.OnlineRatingChange.ToString("+0;-0;0");
-        int reward = session.IsOnlineMatch ? session.OnlineCoins : PlayerProfile.RewardFor(session.Level);
+        int reward = session.IsOnlineMatch ? session.OnlineCoins : PlayerProfile.LastWinReward;
         resultReward.gameObject.SetActive(session.HumanWon && reward > 0);
         resultReward.text = "+" + reward;
         // g'alabada oltin oyna, aks holda qizil
@@ -255,7 +255,7 @@ public sealed partial class GameUI : MonoBehaviour
     {
         if (session.IsOnlineMatch)
         {
-            OnOnline();
+            OnOnline(session.OnlineSize);
             return;
         }
 
@@ -298,7 +298,7 @@ public sealed partial class GameUI : MonoBehaviour
             Stretch(barParts[i].rectTransform, new Vector2(start, 0f), new Vector2(end, 1f));
             start = end;
 
-            string name = i == session.HumanPlayerId ? "Siz" : session.IsOnlineMatch ? session.OpponentName : BotName(i);
+            string name = i == session.HumanPlayerId ? "Siz" : session.IsOnlineMatch ? ShortName(session.NameOf(i)) : BotName(i);
             info += "<color=#" + ColorUtility.ToHtmlStringRGB(Color.Lerp(color, Color.white, 0.3f)) + ">"
                 + name + " " + percent + "%</color>    ";
         }
@@ -307,6 +307,11 @@ public sealed partial class GameUI : MonoBehaviour
     }
 
     /// <summary>Qulf rasmi: to'rtburchaklardan yig'iladi, tashqi rasm kerak emas.</summary>
+    private static string ShortName(string name)
+    {
+        return name.Length > 9 ? name.Substring(0, 8) + "…" : name;
+    }
+
     private static string BotName(int playerId)
     {
         switch (playerId)
@@ -385,7 +390,11 @@ public sealed partial class GameUI : MonoBehaviour
         barRoot.sizeDelta = new Vector2(0f, 26f);
 
         percentText = CreateText(top, "Foizlar", 30, TextAnchor.MiddleCenter);
-        Place(percentText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -172f), new Vector2(800f, 50f));
+        Place(percentText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -172f), new Vector2(1040f, 50f));
+        // 4 o'yinchining ismi sig'masa, shrift o'zi kichrayadi
+        percentText.resizeTextForBestFit = true;
+        percentText.resizeTextMinSize = 20;
+        percentText.resizeTextMaxSize = 30;
 
         BuildSelector(root);
 

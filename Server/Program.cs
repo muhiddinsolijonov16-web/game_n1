@@ -1,8 +1,39 @@
+using System.Collections.Concurrent;
+using System.Threading.RateLimiting;
 using Game.Core;
+using Game.Core.Net;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseUrls(builder.Configuration["urls"] ?? "http://0.0.0.0:5000");
+builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 1024); // so'rov tanasi kerak emas
+
+// Cheklovlar IP bo'yicha. Mobil operatorlarda ko'p odam bitta IP ortida bo'ladi, shuning uchun keng olingan
+int requestsPerMinute = Setting("RATE_PER_MINUTE", 600);
+int accountsPerHour = Setting("ACCOUNTS_PER_HOUR", 30);
+int socketsPerIp = Setting("SOCKETS_PER_IP", 40);
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = 429;
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+        RateLimitPartition.GetFixedWindowLimiter(IpOf(context),
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = requestsPerMinute, Window = TimeSpan.FromMinutes(1) }));
+});
+var newAccounts = PartitionedRateLimiter.Create<string, string>(ip => RateLimitPartition.GetFixedWindowLimiter(ip,
+    _ => new FixedWindowRateLimiterOptions { PermitLimit = accountsPerHour, Window = TimeSpan.FromHours(1) }));
+var friendRequests = PartitionedRateLimiter.Create<string, string>(token => RateLimitPartition.GetFixedWindowLimiter(token,
+    _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+var sockets = new ConcurrentDictionary<string, int>();
+
 var app = builder.Build();
+
+// server nginx/Caddy (HTTPS) ortida tursa TRUST_PROXY=1: haqiqiy IP X-Forwarded-For dan olinadi
+if (Environment.GetEnvironmentVariable("TRUST_PROXY") == "1")
+    app.UseForwardedHeaders(new ForwardedHeadersOptions
+    {
+        ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+    });
+app.UseRateLimiter();
 
 // parol kodda turmasligi uchun ulanish satri muhit o'zgaruvchisidan olinadi
 string connection = Environment.GetEnvironmentVariable("GAME_DB");
@@ -20,6 +51,13 @@ else
 
 var lobby = new Lobby(app.Logger, db);
 
+// hisobni topadi yoki yaratadi; bitta IP dan juda ko'p yangi hisob ochib bo'lmaydi (null)
+async Task<ProfileState> Account(HttpContext context, string token)
+{
+    if (!await db.Exists(token) && !newAccounts.AttemptAcquire(IpOf(context)).IsAcquired) return null;
+    return await db.GetOrCreate(token);
+}
+
 app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(5), KeepAliveTimeout = TimeSpan.FromSeconds(10) });
 app.MapGet("/", () => "Server ishlayapti");
 
@@ -28,7 +66,8 @@ app.MapGet("/me", async (HttpRequest request) =>
     if (db is null) return Results.StatusCode(503);
     string token = TokenOf(request);
     if (token is null) return Results.Unauthorized();
-    return ProfileText(await db.GetOrCreate(token));
+    var profile = await Account(request.HttpContext, token);
+    return profile is null ? Results.StatusCode(429) : ProfileText(profile);
 });
 
 app.MapPost("/me/name", async (HttpRequest request) =>
@@ -41,7 +80,8 @@ app.MapPost("/me/name", async (HttpRequest request) =>
     if (name.Length is < 3 or > 16 || !name.All(c => char.IsLetterOrDigit(c) || c is ' ' or '_' or '\'' or '’'))
         return Results.BadRequest();
 
-    var profile = await db.GetOrCreate(token);
+    var profile = await Account(request.HttpContext, token);
+    if (profile is null) return Results.StatusCode(429);
     await db.Rename(profile.Id, name);
     profile.Name = name;
     return ProfileText(profile);
@@ -52,7 +92,8 @@ app.MapGet("/leaderboard", async (HttpRequest request) =>
     if (db is null) return Results.StatusCode(503);
     string token = TokenOf(request);
     if (token is null) return Results.Unauthorized();
-    var profile = await db.GetOrCreate(token);
+    var profile = await Account(request.HttpContext, token);
+    if (profile is null) return Results.StatusCode(429);
     return Results.Text(await db.Leaderboard(profile.Id));
 });
 
@@ -62,7 +103,8 @@ app.MapGet("/friends", async (HttpRequest request) =>
     if (db is null) return Results.StatusCode(503);
     string token = TokenOf(request);
     if (token is null) return Results.Unauthorized();
-    var profile = await db.GetOrCreate(token);
+    var profile = await Account(request.HttpContext, token);
+    if (profile is null) return Results.StatusCode(429);
     var inviting = lobby.Inviting(profile.Id);
     var lines = (await db.Friends(profile.Id))
         .Select(f => (Kind: f.Kind == "f" && inviting.Contains(f.Id) ? "i" : f.Kind, f.Id, f.Name, f.Rating))
@@ -78,8 +120,10 @@ app.MapPost("/friends/{action}", async (string action, HttpRequest request) =>
     if (token is null) return Results.Unauthorized();
     if (!long.TryParse(request.Query["id"], out long other)) return Results.BadRequest();
 
-    var profile = await db.GetOrCreate(token);
+    var profile = await Account(request.HttpContext, token);
+    if (profile is null) return Results.StatusCode(429);
     if (other == profile.Id) return Results.BadRequest();
+    if (action == "add" && !friendRequests.AttemptAcquire(token).IsAcquired) return Results.StatusCode(429);
     if (action == "add") return await db.AddFriend(profile.Id, other) ? Results.Ok() : Results.NotFound();
     if (action != "remove") return Results.NotFound();
     await db.RemoveFriend(profile.Id, other);
@@ -96,11 +140,10 @@ app.MapPost("/me/reward", async (HttpRequest request) =>
         || !long.TryParse(request.Query["seq"], out long seq) || seq < 1)
         return Results.BadRequest();
 
-    var profile = await db.GetOrCreate(token);
-    bool added = await db.ClaimReward(profile.Id, Economy.LevelReward(level), seq);
-    profile = await db.GetOrCreate(token);
-    // seq eski bo'lsa, bu mukofot avval qo'shilgan
-    return added || seq <= profile.LastClaim ? ProfileText(profile) : Results.StatusCode(429);
+    var profile = await Account(request.HttpContext, token);
+    if (profile is null) return Results.StatusCode(429);
+    await db.ClaimReward(profile.Id, level, Economy.LevelReward(level), seq);
+    return ProfileText(await db.GetOrCreate(token));
 });
 
 // level = telefon bilgan hozirgi daraja: so'rov takrorlansa, ikkinchi marta sotilmaydi
@@ -113,7 +156,8 @@ app.MapPost("/me/upgrade", async (HttpRequest request) =>
         || !int.TryParse(request.Query["level"], out int level) || level < 0 || level >= Economy.MaxLevel)
         return Results.BadRequest();
 
-    var profile = await db.GetOrCreate(token);
+    var profile = await Account(request.HttpContext, token);
+    if (profile is null) return Results.StatusCode(429);
     if (!Economy.IsOpen(id, profile.Levels)
         || !await db.BuyUpgrade(profile.Id, id, level, Economy.PriceOf(id, level)))
         return Results.Conflict();
@@ -128,7 +172,8 @@ app.MapPost("/me/skin", async (HttpRequest request) =>
     if (!int.TryParse(request.Query["id"], out int skin) || skin < Economy.FreeSkins || skin >= Economy.SkinPrices.Length)
         return Results.BadRequest();
 
-    var profile = await db.GetOrCreate(token);
+    var profile = await Account(request.HttpContext, token);
+    if (profile is null) return Results.StatusCode(429);
     if (!profile.Owns(skin))
     {
         if (!await db.BuySkin(profile.Id, skin, Economy.SkinPrices[skin], skin == Economy.MilitarySkin))
@@ -145,13 +190,32 @@ app.Map("/ws", async context =>
         context.Response.StatusCode = 400;
         return;
     }
-    // tokensiz ulanish (TestClient) mehmon: bazaga yozilmaydi
     string token = TokenOf(context.Request);
-    ProfileState profile = null;
-    if (db is not null && token is not null)
+    // baza bor serverda o'ynash uchun hisob shart (hisobsiz raqib boshqalarni mukofotsiz qoldirardi)
+    if (db is not null && token is null)
     {
-        try { profile = await db.GetOrCreate(token); }
+        context.Response.StatusCode = 401;
+        return;
+    }
+    ProfileState profile = null;
+    if (db is not null)
+    {
+        try { profile = await Account(context, token); }
         catch (Exception e) { app.Logger.LogError(e, "Profil o'qilmadi"); }
+        if (profile is null)
+        {
+            context.Response.StatusCode = 429;
+            return;
+        }
+    }
+
+    // ?players=4: to'rt kishilik o'yin (hamma o'zi uchun); berilmasa 2 kishilik
+    int players = OnlineSetup.Duel;
+    if (context.Request.Query.ContainsKey("players")
+        && (!int.TryParse(context.Request.Query["players"], out players) || !OnlineSetup.IsValidPlayerCount(players)))
+    {
+        context.Response.StatusCode = 400;
+        return;
     }
 
     // ?friend=ID: faqat do'st bilan o'ynash
@@ -166,11 +230,26 @@ app.Map("/ws", async context =>
         friend = friendId;
     }
 
-    using var socket = await context.WebSockets.AcceptWebSocketAsync();
-    var peer = new Peer(socket, token ?? Guid.NewGuid().ToString("N"), profile) { FriendId = friend };
-    await lobby.Join(peer, context.Request.Query["resume"] == "1");
-    await peer.ReceiveLoop(context.RequestAborted);
-    lobby.Leave(peer);
+    string ip = IpOf(context);
+    if (sockets.AddOrUpdate(ip, 1, (_, n) => n + 1) > socketsPerIp)
+    {
+        sockets.AddOrUpdate(ip, 0, (_, n) => n - 1);
+        context.Response.StatusCode = 429;
+        return;
+    }
+    try
+    {
+        using var socket = await context.WebSockets.AcceptWebSocketAsync();
+        var peer = new Peer(socket, token ?? Guid.NewGuid().ToString("N"), profile)
+        {
+            FriendId = friend,
+            Players = players
+        };
+        await lobby.Join(peer, context.Request.Query["resume"] == "1");
+        await peer.ReceiveLoop(context.RequestAborted);
+        lobby.Leave(peer);
+    }
+    finally { sockets.AddOrUpdate(ip, 0, (_, n) => n - 1); }
 });
 app.Run();
 
@@ -178,7 +257,12 @@ app.Run();
 static string TokenOf(HttpRequest request)
 {
     string token = request.Headers["X-Token"].ToString();
-    return token.Length is >= 32 and <= 64 ? token : null;
+    return token.Length is >= 32 and <= 64 && token.All(c => char.IsAsciiLetterOrDigit(c) || c == '-') ? token : null;
 }
+
+static string IpOf(HttpContext context) => context.Connection.RemoteIpAddress?.ToString() ?? "?";
+
+static int Setting(string name, int fallback) =>
+    int.TryParse(Environment.GetEnvironmentVariable(name), out int value) && value > 0 ? value : fallback;
 
 static IResult ProfileText(ProfileState p) => Results.Text(p.ToText());

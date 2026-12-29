@@ -24,6 +24,7 @@ namespace Game.Core.Net
         private int _nextStrikeId;
         private double _accumulator;
         private readonly Loadout[] _loadouts;
+        private readonly int[] _eliminatedAt; // -1 = hali o'yinda (o'rinlarni hisoblash uchun)
 
         public GameSimulation Simulation { get; }
         public List<Strike> Strikes { get; } = new List<Strike>();
@@ -36,6 +37,8 @@ namespace Game.Core.Net
             _weapons = weapons ?? throw new ArgumentNullException(nameof(weapons));
             Simulation = new GameSimulation(config, state);
             _loadouts = loadouts;
+            _eliminatedAt = new int[state.Players.Count];
+            for (int i = 0; i < _eliminatedAt.Length; i++) _eliminatedAt[i] = -1;
 
             // boshlang'ich qo'shimcha askarlar (faqat serverda beriladi)
             foreach (Territory territory in state.Territories)
@@ -108,7 +111,43 @@ namespace Game.Core.Net
                 _accumulator -= step;
                 Simulation.Step();
                 StepStrikes();
+                MarkEliminated();
             }
+        }
+
+        /// <summary>Host: o'yinchi o'yinni tark etdi yoki uzilib qaytmadi.</summary>
+        public void Forfeit(int playerId)
+        {
+            GameRules.Forfeit(Simulation.State, playerId);
+            Strikes.RemoveAll(s => s.OwnerId == playerId);
+            MarkEliminated();
+        }
+
+        private void MarkEliminated()
+        {
+            for (int i = 0; i < _eliminatedAt.Length; i++)
+                if (_eliminatedAt[i] < 0 && Simulation.State.Players[i].IsEliminated)
+                    _eliminatedAt[i] = Simulation.State.Tick;
+        }
+
+        /// <summary>
+        /// O'rinlar (0 = birinchi). O'yinda qolganlar hudud, keyin jon bo'yicha;
+        /// chiqib ketganlar qancha kech chiqsa, shuncha yuqori. Teng natija = teng o'rin.
+        /// </summary>
+        public int[] Places()
+        {
+            GameState state = Simulation.State;
+            var scores = new long[state.Players.Count];
+            for (int i = 0; i < scores.Length; i++)
+                scores[i] = state.Players[i].IsEliminated
+                    ? _eliminatedAt[i]
+                    : 1000000000000L + GameRules.CountTerritories(state, i) * 1000000L + GameRules.TotalHp(state, i);
+
+            var places = new int[scores.Length];
+            for (int i = 0; i < scores.Length; i++)
+                for (int j = 0; j < scores.Length; j++)
+                    if (scores[j] > scores[i]) places[i]++;
+            return places;
         }
 
         /// <summary>Uchayotgan qurollarni siljitadi va yetganini qo'llaydi.</summary>

@@ -22,6 +22,7 @@ public static class PlayerProfile
     private const string PendingKey = "srv_pending"; // yuborilmagan mukofotlar: "raqam:level,..."
     private const string SeqKey = "srv_seq";
     private const string SkinKey = "srv_skin";
+    private const string WonKey = "won_levels"; // mukofoti olingan levellar (bit-niqob)
     private const int MaxPending = 100;
 
     private static readonly SemaphoreSlim Gate = new SemaphoreSlim(1, 1);
@@ -51,9 +52,22 @@ public static class PlayerProfile
     // Yutganda beriladigan tanga
     public static int RewardFor(int level) => Economy.LevelReward(level);
 
-    // Offline level yutildi: navbatga yoziladi va serverga yuboriladi
+    // Oxirgi offline g'alabada berilgan tanga (level avval yutilgan bo'lsa 0)
+    public static int LastWinReward { get; private set; }
+
+    // Offline level yutildi. Tanga faqat birinchi marta: navbatga yoziladi va serverga yuboriladi
     public static void RecordWin(int level)
     {
+        int won = PlayerPrefs.GetInt(WonKey, 0);
+        int bit = 1 << (level - 1);
+        if ((won & bit) != 0)
+        {
+            LastWinReward = 0;
+            return;
+        }
+        PlayerPrefs.SetInt(WonKey, won | bit);
+        LastWinReward = RewardFor(level);
+
         var pending = Pending();
         long seq = System.Math.Max(long.Parse(PlayerPrefs.GetString(SeqKey, "0")), Cached.LastClaim) + 1;
         if (pending.Count < MaxPending) pending.Add((seq, level));

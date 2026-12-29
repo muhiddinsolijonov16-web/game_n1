@@ -10,8 +10,10 @@ public sealed partial class GameUI
 
     private void BuildOnlineButton(RectTransform area)
     {
-        Button online = CreateButton(area, "Online tugmasi", "Online o'ynash", ButtonColor, 44, OnOnline);
-        Place((RectTransform)online.transform, new Vector2(0.5f, 0f), new Vector2(0f, 610f), new Vector2(460f, 100f));
+        Button duel = CreateButton(area, "Online 2 tugmasi", "Online: 2 kishi", ButtonColor, 40, () => OnOnline(2));
+        Place((RectTransform)duel.transform, new Vector2(0.5f, 0f), new Vector2(-235f, 610f), new Vector2(450f, 100f));
+        Button four = CreateButton(area, "Online 4 tugmasi", "Online: 4 kishi", ButtonColor, 40, () => OnOnline(4));
+        Place((RectTransform)four.transform, new Vector2(0.5f, 0f), new Vector2(235f, 610f), new Vector2(450f, 100f));
         BuildInviteButton(area);
     }
 
@@ -31,16 +33,16 @@ public sealed partial class GameUI
         search.SetActive(false);
     }
 
-    private void OnOnline()
+    private void OnOnline(int players)
     {
-        StartOnline(0);
+        StartOnline(0, players);
     }
 
     // friendId = 0 bo'lsa tasodifiy raqib
-    private void StartOnline(long friendId)
+    private void StartOnline(long friendId, int players = 2)
     {
         waitingFriend = friendId > 0;
-        session.SearchOnline(friendId);
+        session.SearchOnline(friendId, players);
         matchStarted = false;
         session.Paused = true;
         menu.SetActive(false);
@@ -64,7 +66,7 @@ public sealed partial class GameUI
         {
             if (session.Online == GameSession.OnlineState.Searching)
             {
-                searchText.text = (waitingFriend ? "Do'stingiz kutilmoqda" : "Raqib qidirilmoqda") + new string('.', 1 + (int)(Time.unscaledTime * 2f) % 3)
+                searchText.text = (waitingFriend ? "Do'stingiz kutilmoqda" : session.OnlineSize == 4 ? "3 ta raqib kutilmoqda" : "Raqib qidirilmoqda") + new string('.', 1 + (int)(Time.unscaledTime * 2f) % 3)
                     + "\n" + session.SearchSeconds + " soniya";
             }
             else if (session.Online == GameSession.OnlineState.Playing)

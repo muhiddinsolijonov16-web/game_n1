@@ -30,6 +30,9 @@ public sealed class Db(string connectionString)
             alter table players add column if not exists last_claim bigint not null default 0;
             alter table players add column if not exists reward_clock timestamptz not null default 'epoch';
             alter table players add column if not exists rating integer not null default 1000;
+            alter table players add column if not exists reward_day date not null default 'epoch';
+            alter table players add column if not exists day_coins integer not null default 0;
+            alter table players add column if not exists claimed_levels integer not null default 0;
             create table if not exists matches (
                 first_id  bigint not null,
                 second_id bigint not null,
@@ -45,6 +48,15 @@ public sealed class Db(string connectionString)
             )
             """);
         await command.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>Bu token bilan hisob bormi.</summary>
+    public async Task<bool> Exists(string token)
+    {
+        await using var command = _source.CreateCommand("select 1 from players where token_hash = $1");
+        command.Parameters.AddWithValue(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+        await using var reader = await command.ExecuteReaderAsync();
+        return await reader.ReadAsync();
     }
 
     /// <summary>Mehmon hisobi: token birinchi marta kelsa, yangi o'yinchi yaratiladi.</summary>
@@ -82,24 +94,24 @@ public sealed class Db(string connectionString)
         await command.ExecuteNonQueryAsync();
     }
 
-    // bitta mukofot 20 soniyada "to'planadi", ko'pi bilan 10 tasi yig'ilib turadi
-    private const string Clock = "greatest(reward_clock, now() - interval '200 seconds')";
-
     /// <summary>
-    /// Offline level mukofoti. seq telefondagi tartib raqami: qayta yuborilsa, ikki marta qo'shilmaydi.
-    /// Juda tez so'ralsa false qaytaradi.
+    /// Offline level mukofoti: har bir level uchun faqat birinchi marta beriladi.
+    /// Takroriy so'rov xato emas, shunchaki tanga qo'shilmaydi.
     /// </summary>
-    public async Task<bool> ClaimReward(long id, int coins, long seq)
+    public async Task ClaimReward(long id, int level, int coins, long seq)
     {
-        await using var command = _source.CreateCommand($"""
+        await using var command = _source.CreateCommand("""
             update players
-            set coins = coins + $2, last_claim = $3, reward_clock = {Clock} + interval '20 seconds'
-            where id = $1 and last_claim < $3 and {Clock} <= now() - interval '20 seconds'
+            set coins = coins + (case when claimed_levels & $2 = 0 then $3 else 0 end),
+                claimed_levels = claimed_levels | $2,
+                last_claim = greatest(last_claim, $4)
+            where id = $1
             """);
         command.Parameters.AddWithValue(id);
+        command.Parameters.AddWithValue(1 << (level - 1));
         command.Parameters.AddWithValue(coins);
         command.Parameters.AddWithValue(seq);
-        return await command.ExecuteNonQueryAsync() == 1;
+        await command.ExecuteNonQueryAsync();
     }
 
     // ustun nomlari faqat shu ro'yxatdan olinadi (mijoz matni SQL'ga qo'shilmaydi)
@@ -129,44 +141,82 @@ public sealed class Db(string connectionString)
     }
 
     /// <summary>
-    /// O'yin natijasi: statistika, reyting (Elo) va tanga bitta so'rovda. winnerId = null bo'lsa durang.
-    /// Har bir o'yinchining reyting o'zgarishi va olgan tangasini qaytaradi.
+    /// O'yin natijasi (2 yoki 4 o'yinchi): statistika, reyting va tanga bitta tranzaksiyada.
+    /// places: 0 = birinchi; winner: g'olibning tartib raqami, durangda -1.
+    /// Har bir o'yinchining reyting o'zgarishi va olgan tangasini shu tartibda qaytaradi.
     /// </summary>
-    public async Task<Dictionary<long, (int Rating, int Coins)>> SaveResult(long first, long second, long? winnerId)
+    public async Task<(int Rating, int Coins)[]> SaveResult(long[] ids, int[] places, int winner, bool coinsAllowed)
     {
-        await using var command = _source.CreateCommand($"""
-            with rated as (
-                select count(*) < {Economy.RatedGamesPerPair} as ok from matches
-                where least(first_id, second_id) = least($1::bigint, $2::bigint)
-                  and greatest(first_id, second_id) = greatest($1::bigint, $2::bigint)
-                  and played_at > now() - interval '24 hours'
-            ), logged as (
-                insert into matches (first_id, second_id, winner_id) values ($1, $2, $3)
-            ), old as (
-                select id, rating from players where id in ($1, $2) for update
-            ), change as (
-                select me.id,
-                    case when rated.ok then greatest(-me.rating, round({Economy.RatingK} * (
-                        (case when $3 = 0 then 0.5 when me.id = $3 then 1 else 0 end)
-                        - 1 / (1 + power(10, (other.rating - me.rating) / 400.0))))::int) else 0 end as rating,
-                    case when rated.ok and me.id = $3 then $4::int else 0 end as coins
-                from old me join old other on other.id <> me.id cross join rated
-            )
-            update players p
-            set games = p.games + 1, wins = p.wins + (case when p.id = $3 then 1 else 0 end),
-                rating = p.rating + change.rating, coins = p.coins + change.coins
-            from change where p.id = change.id
-            returning p.id, change.rating, change.coins
-            """);
-        command.Parameters.AddWithValue(first);
-        command.Parameters.AddWithValue(second);
-        command.Parameters.AddWithValue(winnerId ?? 0L);
-        command.Parameters.AddWithValue(Economy.OnlineWinReward);
+        await using var connection = await _source.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
 
-        var changes = new Dictionary<long, (int Rating, int Coins)>();
-        await using var reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-            changes[reader.GetInt64(0)] = (reader.GetInt32(1), reader.GetInt32(2));
+        // qatorlar id tartibida qulflanadi (ikki o'yin bir-birini kutib qotib qolmasin)
+        var current = new Dictionary<long, int>();
+        var today = new Dictionary<long, int>(); // bugun online'dan olingan tanga
+        await using (var select = new NpgsqlCommand(
+            "select id, rating, case when reward_day = current_date then day_coins else 0 end from players where id = any($1) order by id for update",
+            connection, transaction))
+        {
+            select.Parameters.AddWithValue(ids);
+            await using var reader = await select.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                current[reader.GetInt64(0)] = reader.GetInt32(1);
+                today[reader.GetInt64(0)] = reader.GetInt32(2);
+            }
+        }
+
+        // bir juftlikning 24 soatdagi ortiqcha o'yinlari reytingga kirmaydi
+        var rated = new bool[ids.Length, ids.Length];
+        for (int i = 0; i < ids.Length; i++)
+            for (int j = i + 1; j < ids.Length; j++)
+            {
+                await using var count = new NpgsqlCommand("""
+                    select count(*) from matches
+                    where least(first_id, second_id) = least($1::bigint, $2::bigint)
+                      and greatest(first_id, second_id) = greatest($1::bigint, $2::bigint)
+                      and played_at > now() - interval '24 hours'
+                    """, connection, transaction);
+                count.Parameters.AddWithValue(ids[i]);
+                count.Parameters.AddWithValue(ids[j]);
+                rated[i, j] = rated[j, i] = (long)await count.ExecuteScalarAsync() < Economy.RatedGamesPerPair;
+
+                await using var log = new NpgsqlCommand(
+                    "insert into matches (first_id, second_id, winner_id) values ($1, $2, $3)", connection, transaction);
+                log.Parameters.AddWithValue(ids[i]);
+                log.Parameters.AddWithValue(ids[j]);
+                log.Parameters.AddWithValue(winner < 0 ? 0L : ids[winner]);
+                await log.ExecuteNonQueryAsync();
+            }
+
+        int[] ratings = Economy.RatingChanges([.. ids.Select(id => current[id])], places, rated);
+
+        var changes = new (int Rating, int Coins)[ids.Length];
+        for (int i = 0; i < ids.Length; i++)
+        {
+            bool fair = Enumerable.Range(0, ids.Length).All(j => j == i || rated[i, j]);
+            int coins = i == winner && coinsAllowed && fair
+                ? Math.Max(0, Math.Min(Economy.OnlineWinReward, Economy.OnlineDailyCoinCap - today[ids[i]]))
+                : 0;
+            changes[i] = (ratings[i], coins);
+
+            await using var update = new NpgsqlCommand(
+                """
+                update players
+                set games = games + 1, wins = wins + $2, rating = rating + $3, coins = coins + $4,
+                    day_coins = (case when reward_day = current_date then day_coins else 0 end) + $4,
+                    reward_day = current_date
+                where id = $1
+                """,
+                connection, transaction);
+            update.Parameters.AddWithValue(ids[i]);
+            update.Parameters.AddWithValue(i == winner ? 1 : 0);
+            update.Parameters.AddWithValue(ratings[i]);
+            update.Parameters.AddWithValue(coins);
+            await update.ExecuteNonQueryAsync();
+        }
+
+        await transaction.CommitAsync();
         return changes;
     }
 

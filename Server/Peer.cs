@@ -8,6 +8,11 @@ public sealed class Peer(WebSocket socket, string token, ProfileState profile)
 {
     // mijozdan keladigan "o'yinni tark etdim" xabari (1 bayt)
     private const byte LeaveMessage = 9;
+    // bir soniyada bundan ko'p xabar yuborgan mijoz uziladi
+    private const int MaxMessagesPerSecond = 40;
+
+    /// <summary>Qidirayotgan o'yini necha kishilik (2 yoki 4).</summary>
+    public int Players { get; init; } = 2;
 
     /// <summary>Qurilmani tanish uchun (qayta ulanishda). Bu hali hisob emas.</summary>
     public string Token { get; } = token;
@@ -18,6 +23,11 @@ public sealed class Peer(WebSocket socket, string token, ProfileState profile)
 
     /// <summary>Bazadagi o'yinchi; mehmon yoki baza yo'q bo'lsa null.</summary>
     public ProfileState Profile { get; } = profile;
+    /// <summary>Raqib tanlashda ishlatiladigan reyting.</summary>
+    public int Rating => Profile?.Rating ?? Economy.StartRating;
+
+    /// <summary>Navbatda qancha kutayotgani.</summary>
+    public System.Diagnostics.Stopwatch Waiting { get; } = System.Diagnostics.Stopwatch.StartNew();
     public ConcurrentQueue<NetCommand> Commands { get; } = new();
     public volatile bool Closed;
 
@@ -25,6 +35,8 @@ public sealed class Peer(WebSocket socket, string token, ProfileState profile)
     public async Task ReceiveLoop(CancellationToken token)
     {
         var buffer = new byte[64];
+        var window = System.Diagnostics.Stopwatch.StartNew();
+        int received = 0;
         try
         {
             while (socket.State == WebSocketState.Open)
@@ -33,6 +45,12 @@ public sealed class Peer(WebSocket socket, string token, ProfileState profile)
                 if (result.MessageType == WebSocketMessageType.Close) break;
                 // juda katta xabar yuborgan mijoz uziladi
                 if (!result.EndOfMessage) break;
+                if (window.ElapsedMilliseconds >= 1000)
+                {
+                    window.Restart();
+                    received = 0;
+                }
+                if (++received > MaxMessagesPerSecond) break;
                 if (result.Count == 1 && buffer[0] == LeaveMessage) { Left = true; break; }
                 // navbat cheklangan: buyruq yog'dirib serverni to'ldirib bo'lmaydi
                 if (NetCommand.TryDecode(buffer[..result.Count], out var command) && Commands.Count < 16)

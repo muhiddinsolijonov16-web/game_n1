@@ -25,6 +25,41 @@ namespace Game.Core
         // bir juftlikning 24 soatdagi shuncha o'yini reyting va tanga beradi
         public const int RatedGamesPerPair = 3;
 
+        // bundan qisqa online o'yin tanga bermaydi (darhol taslim bo'lib tanga yig'ishga qarshi)
+        public const int MinRewardSeconds = 30;
+        // online o'yindan bir kunda shundan ko'p tanga olinmaydi (ko'p hisobli aldashga qarshi)
+        public const int OnlineDailyCoinCap = 200;
+
+        /// <summary>
+        /// Elo reytingining o'zgarishi: har bir o'yinchi qolganlarning har biri bilan solishtiriladi.
+        /// places: 0 = birinchi. rated[i, j] = false bo'lsa, bu juftlik hisobga olinmaydi.
+        /// </summary>
+        public static int[] RatingChanges(int[] ratings, int[] places, bool[,] rated = null)
+        {
+            var changes = new int[ratings.Length];
+            for (int i = 0; i < ratings.Length; i++)
+            {
+                double sum = 0;
+                for (int j = 0; j < ratings.Length; j++)
+                {
+                    if (i == j || (rated != null && !rated[i, j])) continue;
+                    double score = places[i] < places[j] ? 1.0 : places[i] > places[j] ? 0.0 : 0.5;
+                    sum += score - 1.0 / (1.0 + Math.Pow(10.0, (ratings[j] - ratings[i]) / 400.0));
+                }
+                int change = (int)Math.Round(RatingK * sum / Math.Max(1, ratings.Length - 1), MidpointRounding.AwayFromZero);
+                changes[i] = Math.Max(-ratings[i], change);
+            }
+
+            // yagona g'olib har doim kamida +1 oladi (juda kuchsiz raqibni yengsa ham)
+            int winner = -1, firsts = 0;
+            for (int i = 0; i < places.Length; i++)
+                if (places[i] == 0) { winner = i; firsts++; }
+            if (firsts == 1 && changes[winner] < 1)
+                for (int j = 0; j < ratings.Length; j++)
+                    if (j != winner && (rated == null || rated[winner, j])) { changes[winner] = 1; break; }
+            return changes;
+        }
+
         public static int LevelReward(int level) => 10 + level * 2;
 
         /// <summary>Hozirgi darajadan keyingisiga o'tish narxi (tangada).</summary>
