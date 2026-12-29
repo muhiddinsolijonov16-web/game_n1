@@ -17,3 +17,8 @@ Server/bin/
 Server/obj/
 Server.TestClient/bin/
 Server.TestClient/obj/
+
+.utmp/
+*.apk
+*.aab
+*.keystore
