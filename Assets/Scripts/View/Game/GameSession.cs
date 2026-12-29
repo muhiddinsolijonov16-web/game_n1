@@ -395,8 +395,7 @@ namespace Game.View
                 if (HumanWon)
                 {
                     LevelProgress.Complete(level);
-                    PlayerProfile.AddCoins(PlayerProfile.RewardFor(level));
-                    PlayerProfile.AwardGems(level);
+                    PlayerProfile.RecordWin(level);
                 }
             }
 

@@ -1,9 +1,10 @@
 using System.Collections.Concurrent;
 using System.Net.WebSockets;
+using Game.Core;
 using Game.Core.Net;
 
 /// <summary>Bitta ulangan o'yinchi.</summary>
-public sealed class Peer(WebSocket socket, string token, Profile profile)
+public sealed class Peer(WebSocket socket, string token, ProfileState profile)
 {
     // mijozdan keladigan "o'yinni tark etdim" xabari (1 bayt)
     private const byte LeaveMessage = 9;
@@ -12,8 +13,11 @@ public sealed class Peer(WebSocket socket, string token, Profile profile)
     public string Token { get; } = token;
     public volatile bool Left;
 
+    /// <summary>Do'st bilan o'ynamoqchi bo'lsa, uning ID si; tasodifiy raqib uchun null.</summary>
+    public long? FriendId { get; init; }
+
     /// <summary>Bazadagi o'yinchi; mehmon yoki baza yo'q bo'lsa null.</summary>
-    public Profile Profile { get; } = profile;
+    public ProfileState Profile { get; } = profile;
     public ConcurrentQueue<NetCommand> Commands { get; } = new();
     public volatile bool Closed;
 

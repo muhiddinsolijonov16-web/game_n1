@@ -1,4 +1,5 @@
 using System;
+using Game.Core;
 using Game.View;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -121,8 +122,8 @@ public sealed partial class GameUI : MonoBehaviour
         bool canContinue = matchStarted && !session.IsOver;
         levelsButton.SetActive(canContinue);
         settings.SetActive(false);
-        menuCoinText.text = PlayerProfile.Coins.ToString("N0").Replace(",", " ");
-        menuGemText.text = PlayerProfile.Gems.ToString();
+        RefreshBalance();
+        SyncEconomy();
 
         levels.SetActive(false);
         profile.SetActive(false);
@@ -200,8 +201,11 @@ public sealed partial class GameUI : MonoBehaviour
         }
 
         resultInfo.text = "Sizning hududingiz: " + session.ControlPercent(session.HumanPlayerId) + "%";
-        resultReward.gameObject.SetActive(session.HumanWon && !session.IsOnlineMatch);
-        resultReward.text = "+" + PlayerProfile.RewardFor(session.Level);
+        if (session.IsOnlineMatch)
+            resultInfo.text += "\nReyting: " + session.OnlineRatingChange.ToString("+0;-0;0");
+        int reward = session.IsOnlineMatch ? session.OnlineCoins : PlayerProfile.RewardFor(session.Level);
+        resultReward.gameObject.SetActive(session.HumanWon && reward > 0);
+        resultReward.text = "+" + reward;
         // g'alabada oltin oyna, aks holda qizil
         resultPanel.sprite = ArtSprite(session.HumanWon && !session.HumanEliminated ? "res_win" : "res_lose");
 
@@ -578,6 +582,8 @@ public sealed partial class GameUI : MonoBehaviour
         hud.SetActive(false);
         profile.SetActive(true);
         RefreshProfile();
+        labNote.text = string.Empty;
+        SyncEconomy();
     }
 
     // Rasm ustiga yozuv va tugma qo'yiladi: koordinatalar rasm pikselida beriladi
@@ -675,14 +681,8 @@ public sealed partial class GameUI : MonoBehaviour
         {
             var upgrade = (PlayerProfile.Upgrade)i;
             float top = 552f + i * 112.5f;
-            upgradeButtons[i] = HotSpot(page, "Sotib olish " + i, size, new Rect(32f, top, 582f, 108f), () =>
-            {
-                if (PlayerProfile.TryBuy(upgrade))
-                {
-                    GameAudio.Play("upgrade");
-                    RefreshProfile();
-                }
-            });
+            upgradeButtons[i] = HotSpot(page, "Sotib olish " + i, size, new Rect(32f, top, 582f, 108f),
+                () => OnBuyUpgrade(upgrade));
             upgradeTexts[i] = ArtText(page, size, new Rect(228f, top + 14f, 300f, 80f), 40, TextAnchor.MiddleLeft);
             upgradeCoins[i] = CoinIcon(upgradeTexts[i].rectTransform, 40f);
         }
@@ -690,6 +690,7 @@ public sealed partial class GameUI : MonoBehaviour
         ArtText(page, size, new Rect(285f, 1046f, 185f, 58f), 56, TextAnchor.MiddleCenter).text =
             "<color=#101826>Orqaga</color>";
         HotSpot(page, "Orqaga tugmasi", size, new Rect(116f, 1010f, 424f, 128f), ShowMenu);
+        labNote = ArtText(page, size, new Rect(30f, 1140f, 595f, 45f), 30, TextAnchor.MiddleCenter);
         profile.SetActive(false);
     }
 
@@ -712,11 +713,11 @@ public sealed partial class GameUI : MonoBehaviour
 
             bool max = level >= PlayerProfile.MaxLevel;
             bool open = PlayerProfile.IsOpen(upgrade);
-            bool canBuy = open && !max && (PlayerProfile.TestMode || PlayerProfile.Coins >= PlayerProfile.PriceOf(upgrade));
-            string state = !open ? "Yopiq" : max ? "To'liq" : PlayerProfile.TestMode ? "Bepul" : PlayerProfile.PriceOf(upgrade).ToString();
+            bool canBuy = open && !max && PlayerProfile.Coins >= PlayerProfile.PriceOf(upgrade);
+            string state = !open ? "Yopiq" : max ? "To'liq" : PlayerProfile.PriceOf(upgrade).ToString();
 
             upgradeTexts[i].text = info + "  " + level + "/" + PlayerProfile.MaxLevel + "</color>  " + state;
-            CoinAfterLastLine(upgradeTexts[i], upgradeCoins[i], open && !max && !PlayerProfile.TestMode);
+            CoinAfterLastLine(upgradeTexts[i], upgradeCoins[i], open && !max);
             upgradeButtons[i].interactable = canBuy;
             upgradeButtons[i].targetGraphic.color = canBuy || max ? Color.clear : new Color(0f, 0f, 0f, 0.45f);
         }
@@ -730,6 +731,8 @@ public sealed partial class GameUI : MonoBehaviour
         menu.SetActive(false);
         shop.SetActive(true);
         RefreshShop();
+        shopNote.text = string.Empty;
+        SyncEconomy();
     }
 
     // Do'kon: 9 ta skin (3 x 3)
@@ -753,14 +756,7 @@ public sealed partial class GameUI : MonoBehaviour
             float top = 208f + (i / 3) * 260f;
             var box = new Rect(left, top, 196f, 250f);
 
-            Button card = HotSpot(page, PlayerProfile.SkinNames[i], size, box, () =>
-            {
-                if (PlayerProfile.TryWear(skin))
-                {
-                    GameAudio.Play("coin");
-                    RefreshShop();
-                }
-            });
+            Button card = HotSpot(page, PlayerProfile.SkinNames[i], size, box, () => OnSkin(skin));
             skinCards[i] = (Image)card.targetGraphic;
 
             ArtText(page, size, new Rect(left, top + 6f, 196f, 36f), 30, TextAnchor.MiddleCenter).text =
@@ -777,6 +773,7 @@ public sealed partial class GameUI : MonoBehaviour
         }
 
         HotSpot(page, "Orqaga tugmasi", size, new Rect(116f, 1010f, 424f, 128f), ShowMenu);
+        shopNote = ArtText(page, size, new Rect(30f, 1140f, 595f, 45f), 30, TextAnchor.MiddleCenter);
         shop.SetActive(false);
     }
 

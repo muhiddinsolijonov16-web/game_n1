@@ -1,60 +1,164 @@
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Game.Core;
+using Game.View;
 using UnityEngine;
 
-// O'yinchi profili: tanga va kuchaytirishlar (telefonda saqlanadi)
+// O'yinchi profili. Haqiqiy qiymatlar serverda; telefonda oxirgi nusxasi saqlanadi (offline o'yin uchun).
 public static class PlayerProfile
 {
     public enum Upgrade { Speed, StartHp, Tank, Rocket }
     public enum Weapon { Tank, Rocket }
 
-    // SINOV rejimi: hammasi ochiq va bepul. Chiqarishdan oldin false qiling!
+    // SINOV rejimi: hammasi ochiq (xarid baribir serverda). Chiqarishdan oldin false qiling!
     public static readonly bool TestMode = false;
 
-    public const int MaxLevel = 5;          // har bir kuchaytirishning eng yuqori darajasi
-    public const float SpeedStep = 0.08f;   // har daraja tezlikka +8%
-    public const int PriceStep = 30;        // tezlik va jon: 30, 60, 90, 120, 150
-    public const int TankPriceStep = 60;    // tank: 60, 120, 180, 240, 300
-    public const int RocketPriceStep = 100; // raketa: 100, 200, 300, 400, 500
+    public const int MaxLevel = Economy.MaxLevel;
+    public const float SpeedStep = Economy.SpeedStep;
 
-    private const string CoinsKey = "coins";
+    // eski "coins", "gems", "upgrade_*" kalitlari ataylab o'qilmaydi (ko'chirilmaydi)
+    private const string CacheKey = "srv_profile";
+    private const string PendingKey = "srv_pending"; // yuborilmagan mukofotlar: "raqam:level,..."
+    private const string SeqKey = "srv_seq";
+    private const string SkinKey = "srv_skin";
+    private const int MaxPending = 100;
 
-    public static int Coins => PlayerPrefs.GetInt(CoinsKey, 0);
+    private static readonly SemaphoreSlim Gate = new SemaphoreSlim(1, 1);
 
-    public static int LevelOf(Upgrade upgrade) =>
-        Mathf.Clamp(PlayerPrefs.GetInt("upgrade_" + upgrade, 0), 0, MaxLevel);
+    private static ProfileState Cached =>
+        ProfileState.Parse(PlayerPrefs.GetString(CacheKey, string.Empty)) ?? new ProfileState();
+
+    // serverga hali yetmagan mukofotlar ham qo'shib ko'rsatiladi
+    public static int Coins
+    {
+        get
+        {
+            int coins = Cached.Coins;
+            foreach (var win in Pending()) coins += Economy.LevelReward(win.Level);
+            return coins;
+        }
+    }
+
+    public static int LevelOf(Upgrade upgrade) => Mathf.Clamp(Cached.Levels[(int)upgrade], 0, MaxLevel);
 
     // Keyingi daraja narxi
-    public static int PriceOf(Upgrade upgrade) => (LevelOf(upgrade) + 1) *
-        (upgrade == Upgrade.Rocket ? RocketPriceStep : upgrade == Upgrade.Tank ? TankPriceStep : PriceStep);
+    public static int PriceOf(Upgrade upgrade) => Economy.PriceOf((int)upgrade, LevelOf(upgrade));
 
     public static float SpeedMultiplier => 1f + LevelOf(Upgrade.Speed) * SpeedStep;
     public static int BonusHp => LevelOf(Upgrade.StartHp);
 
     // Yutganda beriladigan tanga
-    public static int RewardFor(int level) => 10 + level * 2;
+    public static int RewardFor(int level) => Economy.LevelReward(level);
 
-    public static void AddCoins(int amount)
+    // Offline level yutildi: navbatga yoziladi va serverga yuboriladi
+    public static void RecordWin(int level)
     {
-        PlayerPrefs.SetInt(CoinsKey, Coins + Mathf.Max(0, amount));
+        var pending = Pending();
+        long seq = System.Math.Max(long.Parse(PlayerPrefs.GetString(SeqKey, "0")), Cached.LastClaim) + 1;
+        if (pending.Count < MaxPending) pending.Add((seq, level));
+        PlayerPrefs.SetString(SeqKey, seq.ToString());
+        SavePending(pending);
+        _ = Sync();
+    }
+
+    // Navbatdagi mukofotlarni yuboradi va profilni oladi. false = serverga ulanib bo'lmadi
+    public static async Task<bool> Sync()
+    {
+        await Gate.WaitAsync();
+        try
+        {
+            while (Pending().Count > 0)
+            {
+                var win = Pending()[0];
+                ProfileReply reply = await ProfileApi.Reward(GameSession.ServerUrl, GameSession.Token, win.Level, win.Seq);
+                if (reply.State == null && reply.Status != 400) break; // keyinroq qayta urinadi
+
+                // 400: buzuq yozuv, tashlab yuboriladi
+                var pending = Pending();
+                pending.RemoveAll(p => p.Seq == win.Seq);
+                SavePending(pending);
+                Store(reply.State);
+            }
+
+            ProfileState state = await ProfileApi.Load(GameSession.ServerUrl, GameSession.Token);
+            Store(state);
+            return state != null;
+        }
+        finally { Gate.Release(); }
+    }
+
+    // Xato bo'lsa sababini qaytaradi, muvaffaqiyatda null
+    public static async Task<string> Buy(Upgrade upgrade)
+    {
+        if (!await Sync()) return "Internet yo'q yoki server o'chiq";
+
+        await Gate.WaitAsync();
+        try
+        {
+            ProfileReply reply = await ProfileApi.BuyUpgrade(
+                GameSession.ServerUrl, GameSession.Token, (int)upgrade, LevelOf(upgrade));
+            Store(reply.State);
+            return reply.State != null ? null : reply.Status == 409 ? "Tanga yetarli emas" : "Xarid amalga oshmadi";
+        }
+        finally { Gate.Release(); }
+    }
+
+    // Skinni sotib oladi va kiyadi. Xato bo'lsa sababini qaytaradi
+    public static async Task<string> BuySkin(int skin)
+    {
+        if (!await Sync()) return "Internet yo'q yoki server o'chiq";
+
+        await Gate.WaitAsync();
+        try
+        {
+            ProfileReply reply = await ProfileApi.BuySkin(GameSession.ServerUrl, GameSession.Token, skin);
+            Store(reply.State);
+            if (reply.State != null)
+            {
+                TryWear(skin);
+                return null;
+            }
+            if (reply.Status != 409) return "Xarid amalga oshmadi";
+            return skin == MilitarySkin ? "Olmos yetarli emas. Olmos sotuvi tez orada" : "Tanga yetarli emas";
+        }
+        finally { Gate.Release(); }
+    }
+
+    private static void Store(ProfileState state)
+    {
+        if (state == null) return;
+        PlayerPrefs.SetString(CacheKey, state.ToText());
+        PlayerPrefs.Save();
+    }
+
+    private static List<(long Seq, int Level)> Pending()
+    {
+        var list = new List<(long Seq, int Level)>();
+        foreach (string item in PlayerPrefs.GetString(PendingKey, string.Empty).Split(','))
+        {
+            string[] parts = item.Split(':');
+            if (parts.Length == 2 && long.TryParse(parts[0], out long seq) && int.TryParse(parts[1], out int level))
+                list.Add((seq, level));
+        }
+        return list;
+    }
+
+    private static void SavePending(List<(long Seq, int Level)> list)
+    {
+        PlayerPrefs.SetString(PendingKey, string.Join(",", list.ConvertAll(p => p.Seq + ":" + p.Level)));
         PlayerPrefs.Save();
     }
 
     // Askar to'liq bo'lsa tank, tank to'liq bo'lsa raketa ochiladi
-    public static bool IsOpen(Upgrade upgrade)
-    {
-        if (TestMode) return true;
-        if (upgrade == Upgrade.Tank)
-            return LevelOf(Upgrade.Speed) == MaxLevel && LevelOf(Upgrade.StartHp) == MaxLevel;
-        if (upgrade == Upgrade.Rocket)
-            return IsOpen(Upgrade.Tank) && LevelOf(Upgrade.Tank) == MaxLevel;
-        return true;
-    }
+    public static bool IsOpen(Upgrade upgrade) => TestMode || Economy.IsOpen((int)upgrade, Cached.Levels);
 
     public static bool IsOpen(Weapon weapon) =>
         IsOpen(weapon == Weapon.Tank ? Upgrade.Tank : Upgrade.Rocket);
 
     public static int DamageOf(Weapon weapon) => weapon == Weapon.Tank
-        ? 10 + LevelOf(Upgrade.Tank)
-        : 10 + LevelOf(Upgrade.Rocket); // oxirgi darajada 15
+        ? Economy.BaseDamage + LevelOf(Upgrade.Tank)
+        : Economy.BaseDamage + LevelOf(Upgrade.Rocket); // oxirgi darajada 15
 
     // Qurol otilganda o'z qal'angizdan ayiriladigan askar
     public static int CostOf(Weapon weapon) => weapon == Weapon.Tank ? 8 : 10;
@@ -64,28 +168,16 @@ public static class PlayerProfile
 
     // ------------------------------------------------------------ olmos va skinlar
 
-    // 0-3 tekin ranglar, 4-7 tangaga, 8 (harbiy) olmosga
+ // 0-3 tekin ranglar, 4-7 tangaga, 8 (harbiy) olmosga. Olmos o'yinda berilmaydi, faqat pulga
     public static readonly string[] SkinNames =
         { "Qizil", "Ko'k", "Yashil", "Sariq", "Binafsha", "To'q sariq", "Qora", "Oltin", "Harbiy" };
-    private static readonly int[] SkinPrices = { 0, 0, 0, 0, 200, 300, 500, 800, 50 };
-    public const int FreeSkins = 4;
-    public const int MilitarySkin = 8;
-    public const int GemsPerLevel = 5; // har bir level birinchi marta yutilganda
+    public const int FreeSkins = Economy.FreeSkins;
+    public const int MilitarySkin = Economy.MilitarySkin;
 
-    public static int Gems => PlayerPrefs.GetInt("gems", 0);
+    public static int Gems => Cached.Gems;
 
-    public static void AwardGems(int level)
-    {
-        string key = "gem_level_" + level;
-        if (PlayerPrefs.GetInt(key, 0) == 1) return;
-
-        PlayerPrefs.SetInt(key, 1);
-        PlayerPrefs.SetInt("gems", Gems + GemsPerLevel);
-        PlayerPrefs.Save();
-    }
-
-    public static int SkinPrice(int skin) => SkinPrices[skin];
-    public static bool IsBought(int skin) => skin < FreeSkins || PlayerPrefs.GetInt("skin_" + skin, 0) == 1;
+    public static int SkinPrice(int skin) => Economy.SkinPrices[skin];
+    public static bool IsBought(int skin) => skin < FreeSkins || Cached.Owns(skin);
     // sinov rejimida sotib olinmagan skinni ham kiyib ko'rsa bo'ladi
     public static bool CanWear(int skin) => TestMode || IsBought(skin);
 
@@ -93,25 +185,16 @@ public static class PlayerProfile
     {
         get
         {
-            int skin = Mathf.Clamp(PlayerPrefs.GetInt("skin", 0), 0, SkinNames.Length - 1);
+            int skin = Mathf.Clamp(PlayerPrefs.GetInt(SkinKey, 0), 0, SkinNames.Length - 1);
             return CanWear(skin) ? skin : 0;
         }
     }
 
-    // Tanlaydi; sotib olinmagan bo'lsa (va yetsa) sotib oladi
+    // Sotib olingan skinni kiyadi (internetsiz ham)
     public static bool TryWear(int skin)
     {
-        if (!CanWear(skin))
-        {
-            bool gems = skin == MilitarySkin;
-            int balance = gems ? Gems : Coins;
-            if (balance < SkinPrices[skin]) return false;
-
-            PlayerPrefs.SetInt(gems ? "gems" : CoinsKey, balance - SkinPrices[skin]);
-            PlayerPrefs.SetInt("skin_" + skin, 1);
-        }
-
-        PlayerPrefs.SetInt("skin", skin);
+        if (!CanWear(skin)) return false;
+        PlayerPrefs.SetInt(SkinKey, skin);
         PlayerPrefs.Save();
         return true;
     }
@@ -137,18 +220,5 @@ public static class PlayerProfile
             || (owner == 3 && (matchSkin == 5 || matchSkin == 7))
             || (owner == 2 && matchSkin == MilitarySkin);
         return same ? 0 : owner;
-    }
-
-    // Tanga yetsa sotib oladi va true qaytaradi
-    public static bool TryBuy(Upgrade upgrade)
-    {
-        int level = LevelOf(upgrade);
-        int price = TestMode ? 0 : PriceOf(upgrade);
-        if (!IsOpen(upgrade) || level >= MaxLevel || Coins < price) return false;
-
-        PlayerPrefs.SetInt(CoinsKey, Coins - price);
-        PlayerPrefs.SetInt("upgrade_" + upgrade, level + 1);
-        PlayerPrefs.Save();
-        return true;
     }
 }

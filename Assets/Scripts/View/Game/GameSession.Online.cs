@@ -22,11 +22,16 @@ namespace Game.View
         private float lastSnapshotTime;
         private int onlineWinner = GameRules.NoWinner;
         private float searchStarted;
+        private long invitedFriend;
         private float reconnectStarted;
         private float nextAttempt;
         private readonly HashSet<int> seenStrikes = new HashSet<int>();
 
         public OnlineState Online { get; private set; }
+
+        /// <summary>Tugagan online o'yinda olingan tanga va reyting o'zgarishi (server yuboradi).</summary>
+        public int OnlineCoins { get; private set; }
+        public int OnlineRatingChange { get; private set; }
 
         /// <summary>Raqibning ismi; server yubormasa "Raqib".</summary>
         public string OpponentName { get; private set; }
@@ -56,18 +61,21 @@ namespace Game.View
             }
         }
 
-        private static OnlineClient Connect(bool resume)
+        private static OnlineClient Connect(bool resume, long friendId = 0)
         {
-            return new OnlineClient(ServerUrl + (resume ? "?resume=1" : string.Empty), Token);
+            string query = resume ? "?resume=1" : friendId > 0 ? "?friend=" + friendId : string.Empty;
+            return new OnlineClient(ServerUrl + query, Token);
         }
 
         /// <summary>Hozir online o'yin ekranda (ketayotgan yoki tugagan).</summary>
         public bool IsOnlineMatch { get { return onlineMatch != null; } }
 
-        public void SearchOnline()
+        /// <summary>Raqib qidiradi; friendId berilsa, faqat shu do'stni kutadi.</summary>
+        public void SearchOnline(long friendId = 0)
         {
             LeaveOnline();
-            client = Connect(false);
+            client = Connect(false, friendId);
+            invitedFriend = friendId;
             searchStarted = Time.unscaledTime;
             Online = OnlineState.Searching;
             Application.runInBackground = true;
@@ -101,6 +109,11 @@ namespace Game.View
             {
                 if (data.Length == 7 && data[0] == 1) BeginOnline(data[1], BitConverter.ToInt32(data, 2), data[6]);
                 else if (data.Length > 1 && data[0] == 2) ApplyOnlineSnapshot(data);
+                else if (data.Length == 3 && data[0] == 7)
+                {
+                    OnlineCoins = data[1];
+                    OnlineRatingChange = (sbyte)data[2];
+                }
                 else if (data.Length == 2 && data[0] == 3) FinishOnline((sbyte)data[1]);
                 else if (data.Length == 2 && data[0] == 4)
                     ShowToast(data[1] == 0 ? "Raqib uzildi, kutilmoqda..." : "Raqib qaytdi");
@@ -112,7 +125,7 @@ namespace Game.View
             if (Online == OnlineState.Searching)
             {
                 if (client.Closed) FailOnline("Serverga ulanib bo'lmadi");
-                else if (Time.unscaledTime - searchStarted > SearchLimit) FailOnline("Raqib topilmadi");
+                else if (Time.unscaledTime - searchStarted > SearchLimit) FailOnline(invitedFriend > 0 ? "Do'stingiz javob bermadi" : "Raqib topilmadi");
             }
             else if (Online == OnlineState.Playing)
             {
@@ -161,6 +174,8 @@ namespace Game.View
             humanPlayerId = myId;
             PlayerProfile.LocalPlayer = myId;
             OpponentName = "Raqib";
+            OnlineCoins = 0;
+            OnlineRatingChange = 0;
 
             // Server/Room.cs dagi sozlamalar bilan bir xil bo'lishi shart
             config = new GameConfig { SoldierSpeed = 1.2f, SendGapDistance = 1.02f };
@@ -180,7 +195,7 @@ namespace Game.View
             simulation = onlineMatch.Simulation;
             seenStrikes.Clear();
             onlineWinner = GameRules.NoWinner;
-            resultSaved = true; // online'da level ochilmaydi va tanga berilmaydi
+            resultSaved = true; // online'da level ochilmaydi, tangani server beradi
             lastSnapshotTime = Time.unscaledTime;
             Reconnecting = false;
             Online = OnlineState.Playing;

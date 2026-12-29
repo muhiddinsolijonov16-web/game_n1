@@ -6,6 +6,7 @@ public sealed class Lobby(ILogger log, Db db)
 {
     private readonly object _gate = new();
     private readonly List<Peer> _queue = new();
+    private readonly List<Peer> _invites = new(); // do'stini kutayotganlar
     private readonly Dictionary<string, (Room Room, int Slot)> _playing = new();
 
     /// <summary>
@@ -15,7 +16,7 @@ public sealed class Lobby(ILogger log, Db db)
     public async Task Join(Peer peer, bool resume)
     {
         Room room;
-        Peer opponent;
+        Peer? opponent;
         lock (_gate)
         {
             if (_playing.TryGetValue(peer.Token, out var seat))
@@ -25,16 +26,31 @@ public sealed class Lobby(ILogger log, Db db)
             }
             if (!resume)
             {
-                // bitta o'yinchi o'ziga raqib bo'lib qolmasin
+                // bitta o'yinchi o'ziga raqib bo'lib qolmasin, ikki joyda ham kutmasin
                 _queue.RemoveAll(p => p.Closed || p.Token == peer.Token);
-                if (_queue.Count == 0)
+                _invites.RemoveAll(p => p.Closed || p.Token == peer.Token);
+                if (peer.FriendId is long friend)
+                {
+                    // do'sti ham aynan shu o'yinchini kutayotgan bo'lsa, o'yin boshlanadi
+                    opponent = _invites.Find(p => p.Profile!.Id == friend && p.FriendId == peer.Profile!.Id);
+                    if (opponent is null)
+                    {
+                        _invites.Add(peer);
+                        return;
+                    }
+                    _invites.Remove(opponent);
+                }
+                else if (_queue.Count == 0)
                 {
                     _queue.Add(peer);
                     return;
                 }
-                // eng uzoq kutgan birinchi o'ynaydi
-                opponent = _queue[0];
-                _queue.RemoveAt(0);
+                else
+                {
+                    // eng uzoq kutgan birinchi o'ynaydi
+                    opponent = _queue[0];
+                    _queue.RemoveAt(0);
+                }
                 room = new Room(opponent, peer, log, db);
                 _playing[opponent.Token] = (room, 0);
                 _playing[peer.Token] = (room, 1);
@@ -49,7 +65,17 @@ public sealed class Lobby(ILogger log, Db db)
     /// <summary>Kutib turgan o'yinchi chiqib ketsa, navbatdan olinadi.</summary>
     public void Leave(Peer peer)
     {
-        lock (_gate) _queue.Remove(peer);
+        lock (_gate)
+        {
+            _queue.Remove(peer);
+            _invites.Remove(peer);
+        }
+    }
+
+    /// <summary>Shu o'yinchini o'yinga chaqirib turganlar.</summary>
+    public HashSet<long> Inviting(long id)
+    {
+        lock (_gate) return _invites.Where(p => !p.Closed && p.FriendId == id).Select(p => p.Profile!.Id).ToHashSet();
     }
 
     private async Task Play(Room room)

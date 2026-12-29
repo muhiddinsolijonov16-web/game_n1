@@ -1,31 +1,77 @@
 using System;
 using System.Net.Http;
 using System.Threading.Tasks;
+using Game.Core;
 
 namespace Game.View
 {
-    /// <summary>Serverdagi profil.</summary>
-    public sealed class ProfileData
+    /// <summary>Server javobi. Status 0 = serverga ulanib bo'lmadi.</summary>
+    public struct ProfileReply
     {
-        public long Id;
-        public string Name;
-        public int Games;
-        public int Wins;
+        public int Status;
+        public ProfileState State;
     }
 
-    /// <summary>Profilni o'qish va ismni o'zgartirish. Xato bo'lsa null qaytaradi.</summary>
+    /// <summary>Profil bilan bog'liq so'rovlar.</summary>
     public static class ProfileApi
     {
         private static readonly HttpClient Http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
 
-        public static Task<ProfileData> Load(string socketUrl, string token)
+        public static async Task<ProfileState> Load(string socketUrl, string token)
         {
-            return Send(HttpMethod.Get, BaseUrl(socketUrl) + "/me", token);
+            return (await Send(HttpMethod.Get, BaseUrl(socketUrl) + "/me", token)).State;
         }
 
-        public static Task<ProfileData> Rename(string socketUrl, string token, string name)
+        public static Task<ProfileReply> Rename(string socketUrl, string token, string name)
         {
             return Send(HttpMethod.Post, BaseUrl(socketUrl) + "/me/name?name=" + Uri.EscapeDataString(name), token);
+        }
+
+        /// <summary>Liderlar jadvali matni; ulanib bo'lmasa null.</summary>
+        public static Task<string> Leaderboard(string socketUrl, string token)
+        {
+            return GetText(BaseUrl(socketUrl) + "/leaderboard", token);
+        }
+
+        /// <summary>Do'stlar ro'yxati matni; ulanib bo'lmasa null.</summary>
+        public static Task<string> Friends(string socketUrl, string token)
+        {
+            return GetText(BaseUrl(socketUrl) + "/friends", token);
+        }
+
+        /// <summary>action: "add" yoki "remove". Status kodini qaytaradi (0 = ulanib bo'lmadi).</summary>
+        public static async Task<int> ChangeFriend(string socketUrl, string token, string action, long id)
+        {
+            return (await Send(HttpMethod.Post, BaseUrl(socketUrl) + "/friends/" + action + "?id=" + id, token)).Status;
+        }
+
+        private static async Task<string> GetText(string url, string token)
+        {
+            try
+            {
+                using (var request = new HttpRequestMessage(HttpMethod.Get, url))
+                {
+                    request.Headers.Add("X-Token", token);
+                    using (HttpResponseMessage response = await Http.SendAsync(request))
+                        return response.IsSuccessStatusCode ? await response.Content.ReadAsStringAsync() : null;
+                }
+            }
+            catch (Exception) { return null; }
+        }
+
+        public static Task<ProfileReply> Reward(string socketUrl, string token, int level, long seq)
+        {
+            return Send(HttpMethod.Post, BaseUrl(socketUrl) + "/me/reward?level=" + level + "&seq=" + seq, token);
+        }
+
+        public static Task<ProfileReply> BuyUpgrade(string socketUrl, string token, int id, int level)
+        {
+            return Send(HttpMethod.Post, BaseUrl(socketUrl) + "/me/upgrade?id=" + id + "&level=" + level, token);
+        }
+
+        public static Task<ProfileReply> BuySkin(string socketUrl, string token, int id)
+        {
+            return Send(HttpMethod.Post, BaseUrl(socketUrl) + "/me/skin?id=" + id, token);
         }
 
         // ws://host:5000/ws -> http://host:5000
@@ -35,7 +81,7 @@ namespace Game.View
             return (uri.Scheme == "wss" ? "https://" : "http://") + uri.Authority;
         }
 
-        private static async Task<ProfileData> Send(HttpMethod method, string url, string token)
+        private static async Task<ProfileReply> Send(HttpMethod method, string url, string token)
         {
             try
             {
@@ -44,19 +90,14 @@ namespace Game.View
                     request.Headers.Add("X-Token", token);
                     using (HttpResponseMessage response = await Http.SendAsync(request))
                     {
-                        if (!response.IsSuccessStatusCode) return null;
-                        string[] lines = (await response.Content.ReadAsStringAsync()).Split('\n');
-                        return new ProfileData
-                        {
-                            Id = long.Parse(lines[0]),
-                            Name = lines[1],
-                            Games = int.Parse(lines[2]),
-                            Wins = int.Parse(lines[3])
-                        };
+                        var reply = new ProfileReply { Status = (int)response.StatusCode };
+                        if (response.IsSuccessStatusCode)
+                            reply.State = ProfileState.Parse(await response.Content.ReadAsStringAsync());
+                        return reply;
                     }
                 }
             }
-            catch (Exception) { return null; }
+            catch (Exception) { return new ProfileReply(); }
         }
     }
 }

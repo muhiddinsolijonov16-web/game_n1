@@ -23,16 +23,46 @@ namespace Game.Core.Net
         private readonly OnlineWeaponRules _weapons;
         private int _nextStrikeId;
         private double _accumulator;
+        private readonly Loadout[] _loadouts;
 
         public GameSimulation Simulation { get; }
         public List<Strike> Strikes { get; } = new List<Strike>();
 
         /// <summary>Bir xil seed'dan qurilgan holat ustida o'yin yaratadi.</summary>
-        public OnlineMatch(GameConfig config, GameState state, OnlineWeaponRules weapons)
+        public OnlineMatch(GameConfig config, GameState state, OnlineWeaponRules weapons,
+            Loadout[] loadouts = null)
         {
             _config = config ?? throw new ArgumentNullException(nameof(config));
             _weapons = weapons ?? throw new ArgumentNullException(nameof(weapons));
             Simulation = new GameSimulation(config, state);
+            _loadouts = loadouts;
+
+            // boshlang'ich qo'shimcha askarlar (faqat serverda beriladi)
+            foreach (Territory territory in state.Territories)
+            {
+                Loadout loadout = LoadoutOf(territory.OwnerId);
+                if (loadout != null) territory.Hp = Math.Min(config.MaxHp, territory.Hp + loadout.BonusHp);
+            }
+        }
+
+        private Loadout LoadoutOf(int playerId) =>
+            _loadouts != null && playerId >= 0 && playerId < _loadouts.Length ? _loadouts[playerId] : null;
+
+        // askar yuborish va yangi chiqqanlarni egasining tezligiga moslash
+        private bool Send(int playerId, int fromId, int toId)
+        {
+            List<SoldierInTransit> soldiers = Simulation.State.Soldiers;
+            int before = soldiers.Count;
+            if (!Simulation.SendSoldiers(playerId, fromId, toId)) return false;
+
+            float speed = LoadoutOf(playerId)?.SpeedMultiplier ?? 1f;
+            for (int i = before; i < soldiers.Count; i++)
+            {
+                SoldierInTransit soldier = soldiers[i];
+                soldier.TotalTicks = Math.Max(1, (int)Math.Round(soldier.TotalTicks / speed));
+                soldier.ElapsedTicks = (int)Math.Round(soldier.ElapsedTicks / speed);
+            }
+            return true;
         }
 
         /// <summary>Host: o'yinchi buyrug'ini tekshirib bajaradi.</summary>
@@ -41,11 +71,13 @@ namespace Game.Core.Net
             GameState state = Simulation.State;
             if (Simulation.IsOver || !state.IsValidPlayer(playerId)) return false;
             if (command.Type == CommandType.Send)
-                return Simulation.SendSoldiers(playerId, command.FromId, command.ToId);
+                return Send(playerId, command.FromId, command.ToId);
             if (command.Type != CommandType.Tank && command.Type != CommandType.Rocket) return false;
             if (!state.IsValidTerritory(command.FromId) || !state.IsValidTerritory(command.ToId)) return false;
 
             bool tank = command.Type == CommandType.Tank;
+            Loadout loadout = LoadoutOf(playerId);
+            if (loadout != null && !loadout.CanUse(tank ? Economy.Tank : Economy.Rocket)) return false;
             int cost = tank ? _weapons.TankCost : _weapons.RocketCost;
             Territory from = state.Territories[command.FromId];
             if (state.Players[playerId].IsEliminated || from.OwnerId != playerId || from.Hp <= cost) return false;
@@ -88,6 +120,8 @@ namespace Game.Core.Net
                 if (--strike.TicksLeft > 0) continue;
                 Strikes.RemoveAt(i--);
                 int damage = strike.Type == CommandType.Tank ? _weapons.TankDamage : _weapons.RocketDamage;
+                damage += LoadoutOf(strike.OwnerId)?.ExtraDamage(
+                    strike.Type == CommandType.Tank ? Economy.Tank : Economy.Rocket) ?? 0;
                 GameRules.ApplyStrike(Simulation.State, _config, strike.OwnerId, strike.ToId, damage);
             }
         }

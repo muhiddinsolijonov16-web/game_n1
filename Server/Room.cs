@@ -8,7 +8,7 @@ public sealed class Room(Peer first, Peer second, ILogger log, Db db)
 {
     // serverdan keladigan xabar turlari (birinchi bayt)
     private const byte StartMessage = 1, SnapshotMessage = 2, EndMessage = 3, OpponentMessage = 4;
-    private const byte OpponentNameMessage = 6;
+    private const byte OpponentNameMessage = 6, RewardMessage = 7;
     public const byte NoMatchMessage = 5;
 
     // uzilgan o'yinchi shuncha soniya ichida qaytmasa, yutqazadi
@@ -47,10 +47,17 @@ public sealed class Room(Peer first, Peer second, ILogger log, Db db)
 
     private async Task SaveResult(int winner)
     {
-        Profile a = _peers[0].Profile, b = _peers[1].Profile;
+        ProfileState a = _peers[0].Profile, b = _peers[1].Profile;
         // ikkalasi ham hisobli bo'lsagina statistika yoziladi
         if (db is null || a is null || b is null) return;
-        try { await db.SaveResult(a.Id, b.Id, winner < 0 ? null : _peers[winner].Profile.Id); }
+        try
+        {
+            var changes = await db.SaveResult(a.Id, b.Id, winner < 0 ? null : _peers[winner].Profile.Id);
+            // [7, olingan tanga, reyting o'zgarishi]: natija oynasida ko'rsatiladi
+            foreach (var peer in _peers)
+                if (changes.TryGetValue(peer.Profile.Id, out var change))
+                    await peer.Send([RewardMessage, (byte)change.Coins, unchecked((byte)(sbyte)change.Rating)]);
+        }
         catch (Exception e) { log.LogError(e, "Natija saqlanmadi"); }
     }
 
@@ -75,6 +82,10 @@ public sealed class Room(Peer first, Peer second, ILogger log, Db db)
         return null;
     }
 
+    // baza yo'q bo'lsa (sinov) qurollar ochiq; baza bor, hisob yo'q bo'lsa yopiq
+    private Loadout LoadoutFor(Peer peer) =>
+        new(peer.Profile?.Levels, allOpen: db is null);
+
     /// <summary>Xarita yaratadi, o'yinni yuritadi va natijani yuboradi.</summary>
     public async Task Run()
     {
@@ -86,7 +97,8 @@ public sealed class Room(Peer first, Peer second, ILogger log, Db db)
         var state = MapStateBuilder.Build(map, config);
         // MapStateBuilder 2-o'yinchini bot qiladi; online'da ikkalasi ham odam
         state.Players[1] = new Player(1, false);
-        var match = new OnlineMatch(config, state, new OnlineWeaponRules());
+        var match = new OnlineMatch(config, state, new OnlineWeaponRules(),
+            [LoadoutFor(_peers[0]), LoadoutFor(_peers[1])]);
 
         for (int i = 0; i < 2; i++) await SendStart(i, seed, territories);
         log.LogInformation("O'yin boshlandi: seed {Seed}", seed);

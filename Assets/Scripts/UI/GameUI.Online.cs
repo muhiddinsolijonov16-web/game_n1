@@ -12,6 +12,7 @@ public sealed partial class GameUI
     {
         Button online = CreateButton(area, "Online tugmasi", "Online o'ynash", ButtonColor, 44, OnOnline);
         Place((RectTransform)online.transform, new Vector2(0.5f, 0f), new Vector2(0f, 610f), new Vector2(460f, 100f));
+        BuildInviteButton(area);
     }
 
     private void BuildSearch(RectTransform canvas)
@@ -32,7 +33,14 @@ public sealed partial class GameUI
 
     private void OnOnline()
     {
-        session.SearchOnline();
+        StartOnline(0);
+    }
+
+    // friendId = 0 bo'lsa tasodifiy raqib
+    private void StartOnline(long friendId)
+    {
+        waitingFriend = friendId > 0;
+        session.SearchOnline(friendId);
         matchStarted = false;
         session.Paused = true;
         menu.SetActive(false);
@@ -50,11 +58,13 @@ public sealed partial class GameUI
 
     private void UpdateOnline()
     {
+        PollFriends();
+
         if (search.activeSelf)
         {
             if (session.Online == GameSession.OnlineState.Searching)
             {
-                searchText.text = "Raqib qidirilmoqda" + new string('.', 1 + (int)(Time.unscaledTime * 2f) % 3)
+                searchText.text = (waitingFriend ? "Do'stingiz kutilmoqda" : "Raqib qidirilmoqda") + new string('.', 1 + (int)(Time.unscaledTime * 2f) % 3)
                     + "\n" + session.SearchSeconds + " soniya";
             }
             else if (session.Online == GameSession.OnlineState.Playing)

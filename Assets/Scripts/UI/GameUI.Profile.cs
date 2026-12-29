@@ -1,4 +1,4 @@
-using System.Threading.Tasks;
+using Game.Core;
 using Game.View;
 using UnityEngine;
 using UnityEngine.UI;
@@ -47,38 +47,49 @@ public sealed partial class GameUI
 
         Button back = CreateButton(dim.rectTransform, "Orqaga", "Orqaga", SecondButtonColor, 44, () => accountPanel.SetActive(false));
         Place((RectTransform)back.transform, center, new Vector2(0f, -340f), new Vector2(520f, 110f));
+        Button leaders = CreateButton(dim.rectTransform, "Liderlar", "Liderlar jadvali", SecondButtonColor, 44, OnLeaders);
+        Place((RectTransform)leaders.transform, center, new Vector2(0f, -480f), new Vector2(520f, 110f));
+        BuildLeaders(canvas);
+        Button friends = CreateButton(dim.rectTransform, "Do'stlar", "Do'stlar", SecondButtonColor, 44, OnFriends);
+        Place((RectTransform)friends.transform, center, new Vector2(0f, -620f), new Vector2(520f, 110f));
+        BuildFriends(canvas);
         accountPanel.SetActive(false);
     }
 
-    private void OnAccount()
+    private async void OnAccount()
     {
         accountPanel.SetActive(true);
         nameInput.text = string.Empty;
-        LoadAccount(ProfileApi.Load(GameSession.ServerUrl, GameSession.Token), "Serverga ulanib bo'lmadi");
-    }
-
-    private void OnSaveName()
-    {
-        string name = nameInput.text.Trim();
-        LoadAccount(ProfileApi.Rename(GameSession.ServerUrl, GameSession.Token, name),
-            "Saqlanmadi. Ism 3-16 ta harf yoki raqam bo'lsin");
-    }
-
-    private async void LoadAccount(Task<ProfileData> request, string error)
-    {
         profileText.text = "Yuklanmoqda...";
         saveName.interactable = false;
-        ProfileData data = await request;
+        ProfileState data = await ProfileApi.Load(GameSession.ServerUrl, GameSession.Token);
         if (this == null) return; // javob kelguncha o'yin yopilgan
 
         saveName.interactable = true;
-        if (data == null)
-        {
-            profileText.text = error;
-            return;
-        }
+        if (data == null) profileText.text = "Serverga ulanib bo'lmadi";
+        else ShowAccount(data);
+    }
 
+    private async void OnSaveName()
+    {
+        string name = nameInput.text.Trim();
+        profileText.text = "Saqlanmoqda...";
+        saveName.interactable = false;
+        ProfileReply reply = await ProfileApi.Rename(GameSession.ServerUrl, GameSession.Token, name);
+        if (this == null) return;
+
+        saveName.interactable = true;
+        if (reply.State != null) ShowAccount(reply.State);
+        else
+            profileText.text = reply.Status == 0 ? "Serverga ulanib bo'lmadi"
+                : reply.Status == 400 ? "Ism 3-16 ta belgi bo'lsin\n(harf, raqam, bo'shliq, _ yoki ')"
+                : "Serverda xato, keyinroq urinib ko'ring";
+    }
+
+    private void ShowAccount(ProfileState data)
+    {
         nameInput.text = data.Name;
-        profileText.text = "ID: " + data.Id + "\nOnline o'yinlar: " + data.Games + "\nG'alabalar: " + data.Wins;
+        profileText.text = "ID: " + data.Id + "\nReyting: " + data.Rating
+            + "\nOnline o'yinlar: " + data.Games + "\nG'alabalar: " + data.Wins;
     }
 }
