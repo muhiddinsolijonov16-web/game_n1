@@ -6,8 +6,11 @@ namespace Game.Core
     /// <summary>Narx va mukofotlar. Server ham, o'yin ham shu fayldan oladi.</summary>
     public static class Economy
     {
-        // kuchaytirishlar tartibi: 0 tezlik, 1 jon, 2 tank, 3 raketa
-        public const int Speed = 0, StartHp = 1, Tank = 2, Rocket = 3, UpgradeCount = 4;
+        // kuchaytirishlar tartibi: 0 tezlik, 1 jon, 2 tank, 3 raketa, 4 sig'im
+        public const int Speed = 0, StartHp = 1, Tank = 2, Rocket = 3, Capacity = 4, UpgradeCount = 5;
+        public const int CapacityStep = 2; // har daraja qal'a sig'imiga +2 (20 dan 30 gacha)
+        // profil matnida birinchi 4 daraja eski joyida, keyingilari oxirida turadi
+        public const int FirstLevelCount = 4;
 
         public const int MaxLevel = 5;
         public const float SpeedStep = 0.08f;
@@ -81,7 +84,7 @@ namespace Game.Core
 
         /// <summary>Hozirgi darajadan keyingisiga o'tish narxi (tangada).</summary>
         public static int PriceOf(int upgrade, int level) =>
-            (level + 1) * (upgrade == Rocket ? 100 : upgrade == Tank ? 60 : 30);
+            (level + 1) * (upgrade == Rocket ? 100 : upgrade == Tank ? 60 : upgrade == Capacity ? 40 : 30);
 
         /// <summary>Askar to'liq bo'lsa tank, tank to'liq bo'lsa raketa ochiladi.</summary>
         public static bool IsOpen(int upgrade, int[] levels)
@@ -115,9 +118,11 @@ namespace Game.Core
             var text = new StringBuilder();
             text.Append(Id).Append('\n').Append(Name).Append('\n').Append(Games).Append('\n').Append(Wins)
                 .Append('\n').Append(Coins).Append('\n').Append(Gems);
-            foreach (int level in Levels) text.Append('\n').Append(level);
-            return text.Append('\n').Append(Skins).Append('\n').Append(LastClaim).Append('\n').Append(Rating)
-                .Append('\n').Append(QuestDay).Append('\n').Append(QuestMask).ToString();
+            for (int i = 0; i < Economy.FirstLevelCount; i++) text.Append('\n').Append(Levels[i]);
+            text.Append('\n').Append(Skins).Append('\n').Append(LastClaim).Append('\n').Append(Rating)
+                .Append('\n').Append(QuestDay).Append('\n').Append(QuestMask);
+            for (int i = Economy.FirstLevelCount; i < Levels.Length; i++) text.Append('\n').Append(Levels[i]);
+            return text.ToString();
         }
 
         /// <summary>Buzuq matnda null qaytaradi.</summary>
@@ -126,7 +131,8 @@ namespace Game.Core
             if (string.IsNullOrEmpty(text)) return null;
             string[] lines = text.Split('\n');
             // eski (reytingsiz) saqlangan nusxa ham o'qiladi
-            if (lines.Length < 8 + Economy.UpgradeCount) return null;
+            const int first = Economy.FirstLevelCount;
+            if (lines.Length < 8 + first) return null;
             try
             {
                 var state = new ProfileState
@@ -137,16 +143,18 @@ namespace Game.Core
                     Wins = int.Parse(lines[3]),
                     Coins = int.Parse(lines[4]),
                     Gems = int.Parse(lines[5]),
-                    Skins = int.Parse(lines[6 + Economy.UpgradeCount]),
-                    LastClaim = long.Parse(lines[7 + Economy.UpgradeCount])
+                    Skins = int.Parse(lines[6 + first]),
+                    LastClaim = long.Parse(lines[7 + first])
                 };
-                for (int i = 0; i < Economy.UpgradeCount; i++) state.Levels[i] = int.Parse(lines[6 + i]);
-                if (lines.Length > 8 + Economy.UpgradeCount) state.Rating = int.Parse(lines[8 + Economy.UpgradeCount]);
-                if (lines.Length > 10 + Economy.UpgradeCount)
+                for (int i = 0; i < first; i++) state.Levels[i] = int.Parse(lines[6 + i]);
+                if (lines.Length > 8 + first) state.Rating = int.Parse(lines[8 + first]);
+                if (lines.Length > 10 + first)
                 {
-                    state.QuestDay = int.Parse(lines[9 + Economy.UpgradeCount]);
-                    state.QuestMask = int.Parse(lines[10 + Economy.UpgradeCount]);
+                    state.QuestDay = int.Parse(lines[9 + first]);
+                    state.QuestMask = int.Parse(lines[10 + first]);
                 }
+                for (int i = first; i < Economy.UpgradeCount && lines.Length > 11 + i - first; i++)
+                    state.Levels[i] = int.Parse(lines[11 + i - first]);
                 return state;
             }
             catch (FormatException) { return null; }
@@ -167,6 +175,7 @@ namespace Game.Core
         }
 
         public int BonusHp => _levels[Economy.StartHp];
+        public int CapacityBonus => _levels[Economy.Capacity] * Economy.CapacityStep;
         public float SpeedMultiplier => 1f + _levels[Economy.Speed] * Economy.SpeedStep;
         public bool CanUse(int upgrade) => _allOpen || Economy.IsOpen(upgrade, _levels);
         public int ExtraDamage(int upgrade) => _levels[upgrade];

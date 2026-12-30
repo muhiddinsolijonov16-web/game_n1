@@ -16,13 +16,13 @@ public sealed partial class GameUI
     {
         RectTransform w = Window("Sozlamalar", L.T("SOZLAMALAR"), 1520f, out settings, CloseSettings);
 
-        // til: bosilganda navbatdagisiga o'tadi
+        // til: bosilganda ro'yxat ochiladi
         RectTransform language = SettingRow(w, "ic_lang", "Til / Language", 250f);
-        Button pick = UIKit.TextButton(language, "btn_dark", L.T("O'zbekcha") + "  ▼", 36, NextLanguage);
+        Button pick = UIKit.TextButton(language, "btn_dark", L.Names[L.Language] + "  ▼", 36, ToggleLanguages);
         UIKit.Top((RectTransform)pick.transform, 250f, 70f, 380f, 100f);
         UIKit.Stretch(UIKit.TextOf(pick).rectTransform, 110f, 8f, 16f, 8f);
         Image flag = UIKit.Box(pick.transform, "Bayroq", Color.white);
-        flag.sprite = UIKit.Art(L.Language == 0 ? "flag_uz" : L.Language == 1 ? "flag_ru" : "flag_en");
+        flag.sprite = UIKit.Art(L.Flags[L.Language]);
         UIKit.Place(flag.rectTransform, new Vector2(0f, 0.5f), 70f, 0f, 78f, 52f);
 
         Toggle(SettingRow(w, "ic_music", "Musiqa", 404f),
@@ -61,6 +61,8 @@ public sealed partial class GameUI
 
         Button save = UIKit.TextButton(w, "btn_gold", L.T("Saqlash"), 52, CloseSettings);
         UIKit.Top((RectTransform)save.transform, 0f, 1406f, 560f, 130f);
+
+        BuildLanguageList(w); // oxirida: boshqa elementlar ustida chiqadi
     }
 
     private RectTransform SettingRow(RectTransform window, string icon, string label, float y)
@@ -123,6 +125,7 @@ public sealed partial class GameUI
     {
         Open(settings);
         settingsNote.text = string.Empty;
+        languageList.SetActive(false);
         restoreUntil = switchUntil = deleteUntil = 0f;
     }
 
@@ -132,10 +135,46 @@ public sealed partial class GameUI
         ShowMenu();
     }
 
-    // til o'zgarganda butun interfeys qaytadan quriladi
-    private void NextLanguage()
+    private GameObject languageList;
+
+    private void BuildLanguageList(RectTransform window)
     {
-        L.Language = (L.Language + 1) % 3;
+        Image panel = UIKit.Panel(window, "panel");
+        panel.name = "Tillar ro'yxati";
+        panel.raycastTarget = true; // orqadagi tugmalar bosilmasin
+        UIKit.Top(panel.rectTransform, 0f, 800f, 800f, 1240f);
+        languageList = panel.gameObject;
+
+        for (int i = 0; i < L.Names.Length; i++)
+        {
+            int language = i;
+            string art = i == L.Language ? "btn_gold" : "btn_dark";
+            Button row = UIKit.TextButton(panel.transform, art, L.Names[i], 44, () => SetLanguage(language));
+            UIKit.Top((RectTransform)row.transform, 0f, 88f + i * 118f, 700f, 108f);
+
+            Image flag = UIKit.Box(row.transform, "Bayroq", Color.white);
+            flag.sprite = UIKit.Art(L.Flags[i]);
+            UIKit.Place(flag.rectTransform, new Vector2(0f, 0.5f), 80f, 0f, 90f, 60f);
+        }
+
+        languageList.SetActive(false);
+    }
+
+    private void ToggleLanguages()
+    {
+        languageList.SetActive(!languageList.activeSelf);
+    }
+
+    // til o'zgarganda butun interfeys qaytadan quriladi
+    private void SetLanguage(int language)
+    {
+        if (language == L.Language)
+        {
+            languageList.SetActive(false);
+            return;
+        }
+
+        L.Language = language;
         GameObject old = canvasObject;
         old.SetActive(false);
         Destroy(old);

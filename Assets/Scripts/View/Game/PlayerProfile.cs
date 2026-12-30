@@ -8,7 +8,7 @@ using UnityEngine;
 // O'yinchi profili. Haqiqiy qiymatlar serverda; telefonda oxirgi nusxasi saqlanadi (offline o'yin uchun).
 public static class PlayerProfile
 {
-    public enum Upgrade { Speed, StartHp, Tank, Rocket }
+    public enum Upgrade { Speed, StartHp, Tank, Rocket, Capacity }
     public enum Weapon { Tank, Rocket }
 
     // SINOV rejimi: hammasi ochiq (xarid baribir serverda). Chiqarishdan oldin false qiling!
@@ -48,6 +48,7 @@ public static class PlayerProfile
 
     public static float SpeedMultiplier => 1f + LevelOf(Upgrade.Speed) * SpeedStep;
     public static int BonusHp => LevelOf(Upgrade.StartHp);
+    public static int CapacityBonus => LevelOf(Upgrade.Capacity) * Economy.CapacityStep;
 
     // Yutganda beriladigan tanga
     public static int RewardFor(int level) => Economy.LevelReward(level);

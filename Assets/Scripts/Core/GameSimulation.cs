@@ -133,7 +133,7 @@ namespace Game.Core
                 territory.SpawnTicks++;
                 if (territory.SpawnTicks < _spawnTicks) continue;
                 territory.SpawnTicks = 0;
-                if (territory.Hp < _config.MaxHp) territory.Hp++;
+                if (territory.Hp < GameRules.MaxHpOf(State, _config, territory.OwnerId)) territory.Hp++;
             }
         }
 

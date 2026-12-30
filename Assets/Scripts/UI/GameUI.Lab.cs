@@ -8,19 +8,19 @@ public sealed partial class GameUI
 {
     private GameObject lab;
     private Text labNote;
-    private readonly Text[] labInfo = new Text[4];
-    private readonly Image[,] labPips = new Image[4, Economy.MaxLevel];
-    private readonly Button[] labButtons = new Button[4];
-    private readonly GameObject[] labCoins = new GameObject[4];
+    private readonly Text[] labInfo = new Text[5];
+    private readonly Image[,] labPips = new Image[5, Economy.MaxLevel];
+    private readonly Button[] labButtons = new Button[5];
+    private readonly GameObject[] labCoins = new GameObject[5];
 
-    private static readonly string[] LabIcons = { "sel_soldier", "sel_soldier", "sel_tank", "sel_rocket" };
-    private static readonly string[] LabNames = { "Askar tezligi", "Boshlang'ich askarlar", "Tank kuchi", "Raketa kuchi" };
+    private static readonly string[] LabIcons = { "sel_soldier", "sel_soldier", "sel_tank", "sel_rocket", "ic_chest" };
+    private static readonly string[] LabNames = { "Askar tezligi", "Boshlang'ich askarlar", "Tank kuchi", "Raketa kuchi", "Qal'a sig'imi" };
 
     private void BuildLab()
     {
-        RectTransform w = Window("Laboratoriya", L.T("LABORATORIYA"), 1360f, out lab, ShowMenu);
+        RectTransform w = Window("Laboratoriya", L.T("LABORATORIYA"), 1620f, out lab, ShowMenu);
 
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < labButtons.Length; i++)
         {
             var upgrade = (PlayerProfile.Upgrade)i;
             Image row = UIKit.Panel(w, "row");
@@ -45,7 +45,7 @@ public sealed partial class GameUI
 
         labNote = UIKit.Fit(UIKit.Label(w, "", 32));
         labNote.color = UIKit.Gold;
-        UIKit.Top(labNote.rectTransform, 0f, 1310f, 900f, 60f);
+        UIKit.Top(labNote.rectTransform, 0f, 1570f, 900f, 60f);
     }
 
     private void ShowLab()
@@ -58,13 +58,14 @@ public sealed partial class GameUI
 
     private void RefreshLab()
     {
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < labButtons.Length; i++)
         {
             var upgrade = (PlayerProfile.Upgrade)i;
             int level = PlayerProfile.LevelOf(upgrade);
             labInfo[i].text = upgrade == PlayerProfile.Upgrade.Speed
                     ? "+" + Mathf.RoundToInt(level * PlayerProfile.SpeedStep * 100f) + "%"
                 : upgrade == PlayerProfile.Upgrade.StartHp ? "+" + level
+                : upgrade == PlayerProfile.Upgrade.Capacity ? "+" + PlayerProfile.CapacityBonus
                 : PlayerProfile.DamageOf(upgrade == PlayerProfile.Upgrade.Tank
                     ? PlayerProfile.Weapon.Tank : PlayerProfile.Weapon.Rocket).ToString();
 

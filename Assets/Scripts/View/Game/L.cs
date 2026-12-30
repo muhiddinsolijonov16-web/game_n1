@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Game.View
 {
     /// <summary>
-    /// 3 til: o'zbek, rus, ingliz. Kalit - o'zbekcha matn.
+    /// 10 ta til. O'zbek, rus, ingliz shu yerda, qolganlari Resources/Lang faylida. Kalit - o'zbekcha matn.
     /// Yangi yozuv qo'shsangiz, jadvalga ham qo'shing (bo'lmasa o'zbekcha ko'rinadi).
     /// </summary>
     public static class L
@@ -12,17 +12,35 @@ namespace Game.View
         private const string Key = "lang";
         private static int cached = -1;
 
-        /// <summary>0 = o'zbek, 1 = rus, 2 = ingliz.</summary>
+        /// <summary>Tillar ro'yxati (o'z nomida). Tartibi o'zgarmasin: tanlov raqam bilan saqlanadi.</summary>
+        public static readonly string[] Names =
+        {
+            "O'zbekcha", "Русский", "English", "Türkçe", "Español",
+            "Português", "Français", "Deutsch", "Indonesia", "Italiano"
+        };
+
+        /// <summary>Bayroq rasmlari (Resources/UI2), Names bilan bir xil tartibda.</summary>
+        public static readonly string[] Flags =
+        {
+            "flag_uz", "flag_ru", "flag_en", "flag_tr", "flag_es",
+            "flag_pt", "flag_fr", "flag_de", "flag_id", "flag_it"
+        };
+
+        private const int FirstFileLanguage = 3; // shundan boshlab tarjimalar fayldan olinadi
+        private const int DefaultLanguage = 2; // inglizcha: o'yinchi til tanlamagan bo'lsa
+        private static Dictionary<string, string[]> more;
+
+        /// <summary>Tanlangan til raqami (Names bo'yicha).</summary>
         public static int Language
         {
             get
             {
-                if (cached < 0) cached = Mathf.Clamp(PlayerPrefs.GetInt(Key, 0), 0, 2);
+                if (cached < 0) cached = Mathf.Clamp(PlayerPrefs.GetInt(Key, DefaultLanguage), 0, Names.Length - 1);
                 return cached;
             }
             set
             {
-                cached = Mathf.Clamp(value, 0, 2);
+                cached = Mathf.Clamp(value, 0, Names.Length - 1);
                 PlayerPrefs.SetInt(Key, cached);
                 PlayerPrefs.Save();
             }
@@ -31,10 +49,48 @@ namespace Game.View
         public static string T(string uz)
         {
             if (string.IsNullOrEmpty(uz) || Language == 0) return uz;
-            return Table.TryGetValue(uz, out string[] other) ? other[Language - 1] : uz;
+
+            if (Language >= FirstFileLanguage)
+            {
+                int column = Language - FirstFileLanguage;
+                if (More.TryGetValue(uz, out string[] row) && column < row.Length) return row[column];
+            }
+
+            // faylda topilmasa, chet tillarida inglizcha ko'rinadi
+            int index = Language == 1 ? 0 : 1;
+            return Table.TryGetValue(uz, out string[] other) ? other[index] : uz;
         }
 
         public static string F(string uz, params object[] args) => string.Format(T(uz), args);
+
+        // Resources/Lang/translations.txt: o'zbekcha kalit va 7 ta til, TAB bilan ajratilgan
+        private static Dictionary<string, string[]> More
+        {
+            get
+            {
+                if (more != null) return more;
+
+                more = new Dictionary<string, string[]>();
+                TextAsset file = Resources.Load<TextAsset>("Lang/translations");
+                if (file == null)
+                {
+                    Debug.LogWarning("[L] Tarjima fayli topilmadi: Lang/translations");
+                    return more;
+                }
+
+                foreach (string line in file.text.Split('\n'))
+                {
+                    string[] parts = line.TrimEnd('\r').Split('\t');
+                    if (parts.Length < 2) continue;
+
+                    var values = new string[parts.Length - 1];
+                    System.Array.Copy(parts, 1, values, 0, values.Length);
+                    more[parts[0]] = values;
+                }
+
+                return more;
+            }
+        }
 
         private static readonly Dictionary<string, string[]> Table = new Dictionary<string, string[]>
         {
@@ -162,6 +218,7 @@ namespace Game.View
             { "Askar tezligi", new[] { "Скорость солдат", "Soldier speed" } },
             { "Boshlang'ich askarlar", new[] { "Стартовые солдаты", "Starting soldiers" } },
             { "Tank kuchi", new[] { "Сила танка", "Tank power" } },
+            { "Qal'a sig'imi", new[] { "Вместимость крепости", "Castle capacity" } },
             { "Raketa kuchi", new[] { "Сила ракеты", "Rocket power" } },
             { "Yopiq", new[] { "Закрыто", "Locked" } },
             { "To'liq", new[] { "Максимум", "Max" } },
@@ -223,6 +280,9 @@ namespace Game.View
             { "O'zingizni qo'sha olmaysiz", new[] { "Нельзя добавить себя", "You cannot add yourself" } },
             { "Sizning ID: {0}", new[] { "Ваш ID: {0}", "Your ID: {0}" } },
             { "{0} soat {1} daq", new[] { "{0}ч {1}м", "{0}h {1}m" } },
+            { "QAL'ALAR", new[] { "КРЕПОСТИ", "CASTLES" } },
+            { "Sotib olish", new[] { "Купить", "Buy" } },
+            { "Do'konga o'tish", new[] { "В магазин", "Go to shop" } },
         };
     }
 }

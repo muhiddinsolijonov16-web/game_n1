@@ -157,6 +157,7 @@ public sealed partial class GameUI : MonoBehaviour
         BuildSettings();
         BuildQuests();
         BuildShop();
+        BuildCastles();
         BuildLab();
         BuildSearch();
         BuildResult();
@@ -164,7 +165,7 @@ public sealed partial class GameUI : MonoBehaviour
         BuildLeaders();
         BuildFriends();
 
-        screens = new[] { hud, menu, modes, levels, profile, settings, quests, shop, lab, search, result };
+        screens = new[] { hud, menu, modes, levels, profile, settings, quests, shop, castles, lab, search, result };
     }
 
     // Hamma menyular orqasidagi fon rasmi

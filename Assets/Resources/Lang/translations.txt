@@ -1,0 +1,189 @@
+O'YNASH	OYNA	JUGAR	JOGAR	JOUER	SPIELEN	MAIN	GIOCA
+DAVOM ETISH	DEVAM ET	CONTINUAR	CONTINUAR	CONTINUER	WEITER	LANJUTKAN	CONTINUA
+Boshqa o'yin	Başka oyun	Otra partida	Outro jogo	Autre partie	Anderes Spiel	Game lain	Altra partita
+KUNLIK VAZIFA	GÜNLÜK GÖREV	MISIÓN DIARIA	MISSÃO DIÁRIA	QUÊTE DU JOUR	TAGESAUFGABE	MISI HARIAN	MISSIONE DEL GIORNO
+KUNLIK VAZIFALAR	GÜNLÜK GÖREVLER	MISIONES DIARIAS	MISSÕES DIÁRIAS	QUÊTES DU JOUR	TAGESAUFGABEN	MISI HARIAN	MISSIONI DEL GIORNO
+LABORATORIYA	LABORATUVAR	LABORATORIO	LABORATÓRIO	LABORATOIRE	LABOR	LABORATORIUM	LABORATORIO
+DO'KON	MAĞAZA	TIENDA	LOJA	BOUTIQUE	SHOP	TOKO	NEGOZIO
+Orqaga	Geri	Atrás	Voltar	Retour	Zurück	Kembali	Indietro
+O'YIN REJIMINI TANLANG	OYUN MODU SEÇ	ELIGE MODO	ESCOLHA O MODO	CHOISIS UN MODE	MODUS WÄHLEN	PILIH MODE	SCEGLI MODALITÀ
+1 vs 1	1 vs 1	1 vs 1	1 vs 1	1 vs 1	1 vs 1	1 vs 1	1 vs 1
+1 vs 3	1 vs 3	1 vs 3	1 vs 3	1 vs 3	1 vs 3	1 vs 3	1 vs 3
+BOTGA QARSHI	BOTLARA KARŞI	CONTRA BOTS	CONTRA BOTS	CONTRE L’IA	GEGEN BOTS	LAWAN BOT	CONTRO BOT
+Online duel: siz va bitta raqib	Online düello: sen ve bir rakip	Duelo online: tú y un rival	Duelo online: você e um rival	Duel en ligne : toi et un rival	Online-Duell: du und ein Gegner	Duel online: kamu dan satu lawan	Duello online: tu e un rivale
+Online: hamma o'zi uchun, 4 o'yinchi	Online: herkes tek, 4 oyuncu	Online: todos contra todos, 4 jugadores	Online: todos contra todos, 4 jogadores	En ligne : chacun pour soi, 4 joueurs	Online: jeder gegen jeden, 4 Spieler	Online: semua lawan semua, 4 pemain	Online: tutti contro tutti, 4 giocatori
+Offline: 20 ta level	Çevrimdışı: 20 bölüm	Sin conexión: 20 niveles	Offline: 20 fases	Hors ligne : 20 niveaux	Offline: 20 Level	Offline: 20 level	Offline: 20 livelli
+LEVEL TANLASH	BÖLÜM SEÇ	ELEGIR NIVEL	ESCOLHER FASE	CHOIX DU NIVEAU	LEVELAUSWAHL	PILIH LEVEL	SCEGLI LIVELLO
+Jami yulduzlar	Toplam yıldız	Estrellas totales	Total de estrelas	Total d’étoiles	Sterne gesamt	Total bintang	Stelle totali
+PROFIL	PROFİL	PERFIL	PERFIL	PROFIL	PROFIL	PROFIL	PROFILO
+Ism	İsim	Nombre	Nome	Nom	Name	Nama	Nome
+Daraja	Rütbe	Rango	Patente	Grade	Rang	Pangkat	Grado
+Yangi boshlovchi	Acemi	Novato	Novato	Débutant	Neuling	Pemula	Novellino
+Askar	Er	Soldado	Soldado	Soldat	Soldat	Prajurit	Soldato
+Serjant	Çavuş	Sargento	Sargento	Sergent	Feldwebel	Sersan	Sergente
+Leytenant	Teğmen	Teniente	Tenente	Lieutenant	Leutnant	Letnan	Tenente
+Kapitan	Yüzbaşı	Capitán	Capitão	Capitaine	Hauptmann	Kapten	Capitano
+Mayor	Binbaşı	Mayor	Major	Commandant	Major	Mayor	Maggiore
+Polkovnik	Albay	Coronel	Coronel	Colonel	Oberst	Kolonel	Colonnello
+General	General	General	General	Général	General	Jenderal	Generale
+O'yinlar	Oyunlar	Partidas	Partidas	Parties	Spiele	Permainan	Partite
+G'alabalar	Zaferler	Victorias	Vitórias	Victoires	Siege	Menang	Vittorie
+Yulduzlar	Yıldızlar	Estrellas	Estrelas	Étoiles	Sterne	Bintang	Stelle
+Reyting	Puan	Puntuación	Pontuação	Classement	Wertung	Rating	Punteggio
+Statistika	İstatistikler	Estadísticas	Estatísticas	Statistiques	Statistik	Statistik	Statistiche
+Eng yuqori level:	En yüksek bölüm:	Mejor nivel:	Melhor fase:	Meilleur niveau :	Bestes Level:	Level tertinggi:	Livello massimo:
+Umumiy o'yin vaqti:	Toplam oyun süresi:	Tiempo de juego:	Tempo de jogo:	Temps de jeu :	Spielzeit:	Waktu bermain:	Tempo di gioco:
+Yuborilgan askarlar:	Gönderilen askerler:	Soldados enviados:	Soldados enviados:	Soldats envoyés :	Gesendete Soldaten:	Prajurit dikirim:	Soldati inviati:
+Ulashish	Paylaş	Compartir	Compartilhar	Partager	Teilen	Bagikan	Condividi
+Statistikani tozalash	İstatistikleri sıfırla	Borrar estadísticas	Zerar estatísticas	Réinitialiser les stats	Statistik zurücksetzen	Reset statistik	Azzera statistiche
+Do'stlar	Arkadaşlar	Amigos	Amigos	Amis	Freunde	Teman	Amici
+Liderlar	Liderler	Líderes	Líderes	Meilleurs	Bestenliste	Peringkat	Classifica
+Nusxalandi	Kopyalandı	Copiado	Copiado	Copié	Kopiert	Disalin	Copiato
+ID nusxalash	ID kopyala	Copiar ID	Copiar ID	Copier l’ID	ID kopieren	Salin ID	Copia ID
+Tasdiqlash uchun yana bosing	Onaylamak için tekrar dokun	Toca otra vez para confirmar	Toque de novo para confirmar	Touche encore pour confirmer	Zum Bestätigen erneut tippen	Ketuk lagi untuk konfirmasi	Tocca ancora per confermare
+Statistika tozalandi	İstatistikler sıfırlandı	Estadísticas borradas	Estatísticas zeradas	Statistiques réinitialisées	Statistik zurückgesetzt	Statistik direset	Statistiche azzerate
+Men Ordenix o'ynayapman! Ismim: {0}, yulduzlar: {1}/60. Meni do'st qilib qo'shing, ID: {2}	Ordenix oynuyorum! Adım: {0}, yıldız: {1}/60. Beni arkadaş ekle, ID: {2}	¡Juego a Ordenix! Nombre: {0}, estrellas: {1}/60. Agrégame, ID: {2}	Estou jogando Ordenix! Nome: {0}, estrelas: {1}/60. Me adicione, ID: {2}	Je joue à Ordenix ! Nom : {0}, étoiles : {1}/60. Ajoute-moi, ID : {2}	Ich spiele Ordenix! Name: {0}, Sterne: {1}/60. Füg mich hinzu, ID: {2}	Aku main Ordenix! Nama: {0}, bintang: {1}/60. Tambahkan aku, ID: {2}	Gioco a Ordenix! Nome: {0}, stelle: {1}/60. Aggiungimi, ID: {2}
+Ism 3-16 ta belgi bo'lsin	İsim 3-16 karakter olmalı	El nombre debe tener 3-16 caracteres	O nome deve ter 3-16 caracteres	Le nom doit avoir 3 à 16 caractères	Name: 3-16 Zeichen	Nama harus 3-16 karakter	Il nome deve avere 3-16 caratteri
+Bu ism mumkin emas	Bu isim kullanılamaz	Nombre no permitido	Nome não permitido	Nom non autorisé	Name nicht erlaubt	Nama tidak diizinkan	Nome non consentito
+Ism saqlandi, internet bo'lganda yuboriladi	İsim kaydedildi, bağlanınca gönderilecek	Nombre guardado, se enviará al conectarte	Nome salvo, será enviado ao conectar	Nom enregistré, envoi à la connexion	Name gespeichert, wird online gesendet	Nama disimpan, dikirim saat online	Nome salvato, inviato quando sei online
+Saqlandi	Kaydedildi	Guardado	Salvo	Enregistré	Gespeichert	Tersimpan	Salvato
+Kutilmoqda...	Bekleyin...	Espera...	Aguarde...	Patiente...	Bitte warten...	Mohon tunggu...	Attendi...
+Yuklanmoqda...	Yükleniyor...	Cargando...	Carregando...	Chargement...	Lädt...	Memuat...	Caricamento...
+SOZLAMALAR	AYARLAR	AJUSTES	CONFIGURAÇÕES	RÉGLAGES	EINSTELLUNGEN	PENGATURAN	IMPOSTAZIONI
+Til / Language	Dil	Idioma	Idioma	Langue	Sprache	Bahasa	Lingua
+O'zbekcha	Türkçe	Español	Português	Français	Deutsch	Indonesia	Italiano
+Musiqa	Müzik	Música	Música	Musique	Musik	Musik	Musica
+Effektlar	Efektler	Efectos	Efeitos	Effets	Effekte	Efek suara	Effetti
+Titrash	Titreşim	Vibración	Vibração	Vibration	Vibration	Getaran	Vibrazione
+Google bilan ulash	Google ile bağlan	Conectar Google	Conectar Google	Lier Google	Mit Google verbinden	Hubungkan Google	Collega Google
+Ulash	Bağla	Conectar	Conectar	Lier	Verbinden	Hubungkan	Collega
+Saqlash	Kaydet	Guardar	Salvar	Enregistrer	Speichern	Simpan	Salva
+Kodni nusxalash	Kodu kopyala	Copiar código	Copiar código	Copier le code	Code kopieren	Salin kode	Copia codice
+Koddan tiklash	Koddan geri yükle	Restaurar	Restaurar	Restaurer	Wiederherstellen	Pulihkan	Ripristina
+Hisobni o'chirish	Hesabı sil	Eliminar cuenta	Excluir conta	Supprimer le compte	Konto löschen	Hapus akun	Elimina account
+Nusxalandi. Kodni hech kimga bermang!	Kopyalandı. Kodu kimseye verme!	Copiado. ¡No compartas el código!	Copiado. Não compartilhe o código!	Copié. Ne partage jamais ce code !	Kopiert. Gib den Code niemandem!	Disalin. Jangan bagikan kode!	Copiato. Non condividere il codice!
+Kodni nusxalab, yana bir marta bosing	Kodu kopyala, sonra tekrar dokun	Copia el código y toca otra vez	Copie o código e toque de novo	Copie le code puis touche encore	Code kopieren, dann erneut tippen	Salin kode, lalu ketuk lagi	Copia il codice e tocca ancora
+Tekshirilmoqda...	Kontrol ediliyor...	Comprobando...	Verificando...	Vérification...	Wird geprüft...	Memeriksa...	Controllo...
+Tiklandi. O'yinni qayta oching	Geri yüklendi. Oyunu yeniden aç	Restaurado. Reinicia el juego	Restaurado. Reinicie o jogo	Restauré. Relance le jeu	Wiederhergestellt. Spiel neu starten	Dipulihkan. Buka ulang game	Ripristinato. Riavvia il gioco
+Google'da boshqa hisob bor. O'tish uchun yana bosing	Google’da başka hesap var. Geçmek için tekrar dokun	Google tiene otra cuenta. Toca para cambiar	O Google tem outra conta. Toque para trocar	Google a un autre compte. Touche pour changer	Google hat ein anderes Konto. Erneut tippen	Google punya akun lain. Ketuk untuk pindah	Google ha un altro account. Tocca per cambiare
+Google ulandi. O'yinni qayta oching	Google bağlandı. Oyunu yeniden aç	Google conectado. Reinicia el juego	Google conectado. Reinicie o jogo	Google lié. Relance le jeu	Google verbunden. Spiel neu starten	Google terhubung. Buka ulang game	Google collegato. Riavvia il gioco
+Hammasi o'chadi! Tasdiqlash uchun yana bosing	Her şey silinecek! Onay için tekrar dokun	¡Se borrará todo! Toca para confirmar	Tudo será apagado! Toque para confirmar	Tout sera effacé ! Touche pour confirmer	Alles wird gelöscht! Erneut tippen	Semua akan dihapus! Ketuk lagi	Tutto verrà cancellato! Tocca ancora
+O'chirilmoqda...	Siliniyor...	Eliminando...	Excluindo...	Suppression...	Wird gelöscht...	Menghapus...	Eliminazione...
+Hisob o'chirildi. O'yinni qayta oching	Hesap silindi. Oyunu yeniden aç	Cuenta eliminada. Reinicia el juego	Conta excluída. Reinicie o jogo	Compte supprimé. Relance le jeu	Konto gelöscht. Spiel neu starten	Akun dihapus. Buka ulang game	Account eliminato. Riavvia il gioco
+Kod noto'g'ri	Yanlış kod	Código incorrecto	Código incorreto	Code incorrect	Falscher Code	Kode salah	Codice errato
+Bu hozirgi hisobingiz	Bu zaten hesabın	Esta es tu cuenta actual	Esta é sua conta atual	C’est déjà ton compte	Das ist dein jetziges Konto	Ini akunmu saat ini	È il tuo account attuale
+Bunday hisob topilmadi	Hesap bulunamadı	Cuenta no encontrada	Conta não encontrada	Compte introuvable	Konto nicht gefunden	Akun tidak ditemukan	Account non trovato
+Serverga ulanib bo'lmadi	Sunucuya bağlanılamadı	No se puede conectar al servidor	Sem conexão com o servidor	Serveur inaccessible	Server nicht erreichbar	Server tidak terjangkau	Server non raggiungibile
+Qaytadan kiring	Tekrar giriş yap	Inicia sesión otra vez	Entre novamente	Reconnecte-toi	Erneut anmelden	Masuk lagi	Accedi di nuovo
+Bu hisobga boshqa Google ulangan	Hesaba başka Google bağlı	Ya hay otro Google vinculado	Outro Google já está vinculado	Un autre Google est lié	Anderes Google ist verknüpft	Google lain sudah terhubung	È collegato un altro Google
+Google tasdiqlanmadi	Google doğrulanmadı	Google no verificado	Google não verificado	Google non vérifié	Google nicht bestätigt	Google tidak terverifikasi	Google non verificato
+O'chirib bo'lmadi, keyinroq urinib ko'ring	Silinemedi, sonra tekrar dene	No se pudo eliminar, inténtalo luego	Não foi possível excluir, tente depois	Suppression impossible, réessaie	Löschen fehlgeschlagen	Gagal menghapus, coba nanti	Impossibile eliminare, riprova
+Bekor qilindi	İptal edildi	Cancelado	Cancelado	Annulé	Abgebrochen	Dibatalkan	Annullato
+Google javob bermadi	Google yanıt vermedi	Google no respondió	O Google não respondeu	Google ne répond pas	Google antwortet nicht	Google tidak merespons	Google non risponde
+Google bilan kirib bo'lmadi	Google girişi başarısız	Error al entrar con Google	Falha ao entrar com Google	Connexion Google échouée	Google-Anmeldung fehlgeschlagen	Gagal masuk dengan Google	Accesso Google fallito
+Google faqat telefonda ishlaydi	Google sadece telefonda çalışır	Google solo funciona en el móvil	Google só funciona no celular	Google : téléphone uniquement	Google nur auf dem Handy	Google hanya di ponsel	Google solo su telefono
+Yangilanish vaqti	Yenilenme süresi	Se renueva en	Renova em	Nouveau dans	Neu in	Diperbarui dalam	Si rinnova tra
+{0} ta jangda qatnashing	{0} savaşa katıl	Juega {0} batallas	Jogue {0} batalhas	Joue {0} batailles	Spiele {0} Kämpfe	Mainkan {0} pertempuran	Gioca {0} battaglie
+{0} daqiqa o'yinda bo'ling	{0} dakika oyna	Juega {0} minutos	Jogue por {0} minutos	Joue {0} minutes	Spiele {0} Minuten	Bermain {0} menit	Gioca {0} minuti
+{0} ta jangda g'alaba qozoning	{0} savaş kazan	Gana {0} batallas	Vença {0} batalhas	Gagne {0} batailles	Gewinne {0} Kämpfe	Menangkan {0} pertempuran	Vinci {0} battaglie
+{0} ta online jang o'ynang	{0} online savaş oyna	Juega {0} batalla online	Jogue {0} batalha online	Joue {0} bataille en ligne	Spiele {0} Online-Kampf	Mainkan {0} pertempuran online	Gioca {0} battaglia online
+Olish	Al	Reclamar	Resgatar	Récupérer	Abholen	Ambil	Riscuoti
+Olindi	Alındı	Reclamado	Resgatado	Récupéré	Abgeholt	Diambil	Riscosso
+Barcha vazifalarni bajaring va sandiqni oling!	Tüm görevleri bitir, sandığı aç!	¡Completa las misiones y abre el cofre!	Complete as missões e abra o baú!	Termine les quêtes pour ouvrir le coffre !	Erfülle alle Aufgaben für die Truhe!	Selesaikan semua misi, buka peti!	Completa le missioni e apri il forziere!
+Internet yo'q yoki server o'chiq	İnternet yok veya sunucu kapalı	Sin internet o servidor apagado	Sem internet ou servidor desligado	Pas d’internet ou serveur éteint	Kein Internet oder Server aus	Tidak ada internet atau server mati	Niente internet o server spento
+Mukofotni hozir olib bo'lmaydi	Ödül şu an alınamaz	Recompensa no disponible ahora	Recompensa indisponível agora	Récompense indisponible	Belohnung gerade nicht verfügbar	Hadiah belum tersedia	Premio non disponibile ora
+Olmos	Elmas	Gemas	Gemas	Gemmes	Juwelen	Permata	Gemme
+Tanga	Altın	Monedas	Moedas	Pièces	Münzen	Koin	Monete
+Ko'rinish	Görünümler	Aspectos	Visuais	Apparences	Skins	Skin	Aspetti
+Tez orada	Yakında	Pronto	Em breve	Bientôt	Bald	Segera	Presto
+Olmos sotuvi tez orada ochiladi	Elmas satışı yakında açılacak	La venta de gemas llegará pronto	Venda de gemas em breve	Vente de gemmes bientôt	Juwelenverkauf kommt bald	Penjualan permata segera hadir	Vendita di gemme in arrivo
+{0} Tanga	{0} Altın	{0} monedas	{0} moedas	{0} pièces	{0} Münzen	{0} koin	{0} monete
+{0} Olmos	{0} Elmas	{0} gemas	{0} gemas	{0} gemmes	{0} Juwelen	{0} permata	{0} gemme
+Almashtirish	Takas et	Cambiar	Trocar	Échanger	Tauschen	Tukar	Scambia
+Tangani olmosga almashtiring	Altını elmasa çevir	Cambia monedas por gemas	Troque moedas por gemas	Échange pièces contre gemmes	Münzen gegen Juwelen tauschen	Tukar koin dengan permata	Scambia monete con gemme
+Olmosni tangaga almashtiring	Elması altına çevir	Cambia gemas por monedas	Troque gemas por moedas	Échange gemmes contre pièces	Juwelen gegen Münzen tauschen	Tukar permata dengan koin	Scambia gemme con monete
+Tanlangan	Seçili	Elegido	Escolhido	Choisi	Gewählt	Dipilih	Scelto
+Tanlash	Seç	Elegir	Escolher	Choisir	Wählen	Pilih	Scegli
+Tanga yetarli emas	Yeterli altın yok	Monedas insuficientes	Moedas insuficientes	Pas assez de pièces	Nicht genug Münzen	Koin tidak cukup	Monete insufficienti
+Olmos yetarli emas	Yeterli elmas yok	Gemas insuficientes	Gemas insuficientes	Pas assez de gemmes	Nicht genug Juwelen	Permata tidak cukup	Gemme insufficienti
+Olmos yetarli emas. Olmos sotuvi tez orada	Elmas yetersiz. Satış yakında	Faltan gemas. Venta pronto	Faltam gemas. Venda em breve	Gemmes insuffisantes. Vente bientôt	Zu wenig Juwelen. Verkauf bald	Permata kurang. Segera dijual	Gemme insufficienti. Vendita presto
+Xarid amalga oshmadi	Satın alma başarısız	La compra falló	A compra falhou	Achat échoué	Kauf fehlgeschlagen	Pembelian gagal	Acquisto fallito
+Internet yo'q: mukofot olib bo'lmaydi	İnternet yok: ödül alınamaz	Sin internet: no hay recompensas	Sem internet: sem recompensas	Hors ligne : pas de récompense	Offline: keine Belohnungen	Offline: hadiah tidak tersedia	Offline: premi non disponibili
+Internet yo'q: xarid qilib bo'lmaydi	İnternet yok: satın alınamaz	Sin internet: no se puede comprar	Sem internet: não dá para comprar	Hors ligne : achat impossible	Offline: kein Kauf möglich	Offline: tidak bisa membeli	Offline: acquisti non disponibili
+Qizil	Kırmızı	Rojo	Vermelho	Rouge	Rot	Merah	Rosso
+Ko'k	Mavi	Azul	Azul	Bleu	Blau	Biru	Blu
+Yashil	Yeşil	Verde	Verde	Vert	Grün	Hijau	Verde
+Sariq	Sarı	Amarillo	Amarelo	Jaune	Gelb	Kuning	Giallo
+Binafsha	Mor	Morado	Roxo	Violet	Lila	Ungu	Viola
+To'q sariq	Turuncu	Naranja	Laranja	Orange	Orange	Oranye	Arancione
+Qora	Siyah	Negro	Preto	Noir	Schwarz	Hitam	Nero
+Oltin	Altın	Dorado	Dourado	Doré	Gold	Emas	Oro
+Harbiy	Askeri	Militar	Militar	Militaire	Militär	Militer	Militare
+Askar tezligi	Asker hızı	Velocidad de soldados	Velocidade dos soldados	Vitesse des soldats	Soldatentempo	Kecepatan prajurit	Velocità soldati
+Boshlang'ich askarlar	Başlangıç askerleri	Soldados iniciales	Soldados iniciais	Soldats de départ	Startsoldaten	Prajurit awal	Soldati iniziali
+Tank kuchi	Tank gücü	Poder del tanque	Força do tanque	Puissance du char	Panzerstärke	Kekuatan tank	Potenza carro
+Raketa kuchi	Roket gücü	Poder del cohete	Força do foguete	Puissance de la roquette	Raketenstärke	Kekuatan roket	Potenza razzo
+Yopiq	Kilitli	Bloqueado	Bloqueado	Verrouillé	Gesperrt	Terkunci	Bloccato
+To'liq	Maksimum	Máximo	Máximo	Max	Maximum	Maksimal	Massimo
+Avval askar kuchaytirishlarini to'ldiring	Önce asker geliştirmelerini tamamla	Primero mejora los soldados	Primeiro melhore os soldados	Améliore d’abord les soldats	Erst Soldaten voll ausbauen	Maksimalkan prajurit dulu	Prima potenzia i soldati
+Avval tankni to'liq kuchaytiring	Önce tankı tam geliştir	Primero mejora el tanque	Primeiro melhore o tanque	Améliore d’abord le char	Erst den Panzer voll ausbauen	Maksimalkan tank dulu	Prima potenzia il carro
+Level {0}	Bölüm {0}	Nivel {0}	Fase {0}	Niveau {0}	Level {0}	Level {0}	Livello {0}
+Askar: {0}	Asker: {0}	Soldados: {0}	Soldados: {0}	Soldats : {0}	Soldaten: {0}	Prajurit: {0}	Soldati: {0}
+Menyu	Menü	Menú	Menu	Menu	Menü	Menu	Menu
+Siz	Sen	Tú	Você	Toi	Du	Kamu	Tu
+Bot	Bot	Bot	Bot	Bot	Bot	Bot	Bot
+Raqib	Rakip	Rival	Rival	Rival	Gegner	Lawan	Rivale
+G'ALABA!	ZAFER!	¡VICTORIA!	VITÓRIA!	VICTOIRE !	SIEG!	MENANG!	VITTORIA!
+MAG'LUBIYAT	YENİLGİ	DERROTA	DERROTA	DÉFAITE	NIEDERLAGE	KALAH	SCONFITTA
+DURANG	BERABERE	EMPATE	EMPATE	ÉGALITÉ	UNENTSCHIEDEN	SERI	PAREGGIO
+Sizning hududingiz: {0}%	Senin bölgen: %{0}	Tu territorio: {0}%	Seu território: {0}%	Ton territoire : {0} %	Dein Gebiet: {0}%	Wilayahmu: {0}%	Il tuo territorio: {0}%
+Reyting: {0}	Puan: {0}	Puntuación: {0}	Pontuação: {0}	Classement : {0}	Wertung: {0}	Rating: {0}	Punteggio: {0}
+Keyingi level	Sonraki bölüm	Siguiente nivel	Próxima fase	Niveau suivant	Nächstes Level	Level berikutnya	Livello successivo
+Qayta o'ynash	Tekrar oyna	Jugar otra vez	Jogar de novo	Rejouer	Nochmal spielen	Main lagi	Rigioca
+Levellar	Bölümler	Niveles	Fases	Niveaux	Level	Daftar level	Livelli
+Bekor qilish	İptal	Cancelar	Cancelar	Annuler	Abbrechen	Batal	Annulla
+Raqib qidirilmoqda	Rakip aranıyor	Buscando rival	Procurando rival	Recherche d’un rival	Gegner wird gesucht	Mencari lawan	Ricerca rivale
+3 ta raqib kutilmoqda	3 rakip bekleniyor	Esperando a 3 rivales	Aguardando 3 rivais	En attente de 3 rivaux	Warte auf 3 Gegner	Menunggu 3 lawan	In attesa di 3 rivali
+Do'stingiz kutilmoqda	Arkadaşın bekleniyor	Esperando a tu amigo	Aguardando seu amigo	En attente de ton ami	Warte auf deinen Freund	Menunggu temanmu	In attesa del tuo amico
+{0} soniya	{0} sn	{0} s	{0} s	{0} s	{0} Sek.	{0} dtk	{0} s
+Raqib topilmadi	Rakip bulunamadı	No se encontró rival	Nenhum rival encontrado	Aucun rival trouvé	Kein Gegner gefunden	Lawan tidak ditemukan	Nessun rivale trovato
+Do'stingiz javob bermadi	Arkadaşın yanıt vermedi	Tu amigo no respondió	Seu amigo não respondeu	Ton ami n’a pas répondu	Freund hat nicht geantwortet	Temanmu tidak menjawab	Il tuo amico non ha risposto
+Aloqa uzildi	Bağlantı koptu	Conexión perdida	Conexão perdida	Connexion perdue	Verbindung verloren	Koneksi terputus	Connessione persa
+Aloqa uzildi, qayta ulanmoqda...	Bağlantı koptu, yeniden bağlanılıyor...	Reconectando...	Reconectando...	Reconnexion...	Verbinde neu...	Menyambung ulang...	Riconnessione...
+Server javobi noto'g'ri. O'yinni yangilang	Sunucu hatası. Oyunu güncelle	Error del servidor. Actualiza el juego	Erro do servidor. Atualize o jogo	Erreur serveur. Mets le jeu à jour	Serverfehler. Spiel aktualisieren	Kesalahan server. Perbarui game	Errore server. Aggiorna il gioco
+Xaritani ochib bo'lmadi	Harita açılamadı	No se pudo abrir el mapa	Não foi possível abrir o mapa	Impossible d’ouvrir la carte	Karte konnte nicht geöffnet werden	Peta gagal dibuka	Impossibile aprire la mappa
+O'yin allaqachon tugagan	Oyun zaten bitti	La partida ya terminó	A partida já terminou	La partie est déjà finie	Das Spiel ist schon vorbei	Game sudah berakhir	La partita è già finita
+Raqib uzildi, kutilmoqda...	Rakip ayrıldı, bekleniyor...	Rival desconectado, esperando...	Rival desconectado, aguardando...	Rival déconnecté, attente...	Gegner getrennt, warte...	Lawan terputus, menunggu...	Rivale disconnesso, attesa...
+Raqib qaytdi	Rakip geri döndü	El rival volvió	O rival voltou	Le rival est revenu	Gegner ist zurück	Lawan kembali	Il rivale è tornato
+Siz o'yindan chiqdingiz. Kuzating yoki Menyu'ni bosing	Elendin. İzle veya Menü’ye dokun	Estás fuera. Mira o toca Menú	Você saiu. Assista ou toque em Menu	Tu es éliminé. Regarde ou touche Menu	Du bist raus. Zuschauen oder Menü	Kamu gugur. Tonton atau ketuk Menu	Sei fuori. Guarda o tocca Menu
+{0} dan ko'p askari bor qal'adan nishonga torting	{0} askerden fazlası olan kaleden hedefe sürükle	Arrastra desde un castillo con más de {0} soldados	Arraste de um castelo com mais de {0} soldados	Glisse depuis un château de plus de {0} soldats	Ziehe von einer Burg mit über {0} Soldaten	Seret dari kastel berisi lebih dari {0} prajurit	Trascina da un castello con più di {0} soldati
+Raqib yoki neytral hududga tashlang	Düşman veya tarafsız bölgeye bırak	Suelta en zona enemiga o neutral	Solte em área inimiga ou neutra	Lâche sur une zone ennemie ou neutre	Auf Feind- oder neutrales Gebiet ziehen	Lepas di wilayah musuh atau netral	Rilascia su zona nemica o neutrale
+Qo'shni qal'ada kamida {0} askar kerak	Komşu kalede en az {0} asker gerekli	El castillo vecino necesita {0}+ soldados	O castelo vizinho precisa de {0}+ soldados	Le château voisin doit avoir {0}+ soldats	Nachbarburg braucht {0}+ Soldaten	Kastel tetangga perlu {0}+ prajurit	Il castello vicino richiede {0}+ soldati
+Bitta qal'ada kamida {0} askar kerak	Bir kalede en az {0} asker gerekli	Un castillo necesita {0}+ soldados	Um castelo precisa de {0}+ soldados	Un château doit avoir {0}+ soldats	Eine Burg braucht {0}+ Soldaten	Satu kastel perlu {0}+ prajurit	Un castello richiede {0}+ soldati
+Bu qal'ada askar yetarli emas	Bu kalede yeterli asker yok	No hay suficientes soldados aquí	Poucos soldados neste castelo	Pas assez de soldats ici	Zu wenige Soldaten hier	Prajurit di sini kurang	Pochi soldati qui
+Bu nishonga otib bo'lmaydi	Bu hedefe ateş edilemez	No puedes disparar a este objetivo	Não dá para atirar neste alvo	Impossible de viser cette cible	Dieses Ziel ist nicht möglich	Target ini tidak bisa ditembak	Non puoi colpire questo bersaglio
+Qal'ada askar yetarli emas	Kalede yeterli asker yok	No hay suficientes soldados	Soldados insuficientes	Pas assez de soldats	Nicht genug Soldaten	Prajurit tidak cukup	Soldati insufficienti
+Bu yo'nalishga yuborib bo'lmaydi	Oraya gönderilemez	No se puede enviar allí	Não dá para enviar para lá	Impossible d’envoyer là	Dorthin nicht möglich	Tidak bisa dikirim ke sana	Non puoi inviare lì
+LIDERLAR	LİDERLER	LÍDERES	LÍDERES	MEILLEURS JOUEURS	BESTENLISTE	PERINGKAT	CLASSIFICA
+DO'STLAR	ARKADAŞLAR	AMIGOS	AMIGOS	AMIS	FREUNDE	TEMAN	AMICI
+Hali online o'yin o'ynalmagan	Henüz online oyun yok	Aún no hay partidas online	Ainda não há partidas online	Aucune partie en ligne	Noch keine Online-Spiele	Belum ada game online	Ancora nessuna partita online
+Jadvalga kirish uchun online o'ynang	Tabloya girmek için online oyna	Juega online para entrar en la tabla	Jogue online para entrar na tabela	Joue en ligne pour être classé	Spiele online für die Tabelle	Main online untuk masuk tabel	Gioca online per entrare in classifica
+Do'stingiz ID si	Arkadaşının ID’si	ID de tu amigo	ID do amigo	ID de ton ami	ID des Freundes	ID teman	ID dell’amico
+Qo'shish	Ekle	Añadir	Adicionar	Ajouter	Hinzufügen	Tambah	Aggiungi
+Keyingi sahifa	Sonraki sayfa	Siguiente página	Próxima página	Page suivante	Nächste Seite	Halaman berikutnya	Pagina successiva
+Chaqirish	Davet et	Invitar	Convidar	Inviter	Einladen	Undang	Invita
+Qabul qilish	Kabul et	Aceptar	Aceitar	Accepter	Annehmen	Terima	Accetta
+{0} chaqiryapti: o'ynash	{0} çağırıyor: oyna	{0} te invita: jugar	{0} convidou: jogar	{0} t’invite : jouer	{0} lädt ein: spielen	{0} mengajak: main	{0} ti invita: gioca
+Hali do'stingiz yo'q	Henüz arkadaşın yok	Aún no tienes amigos	Você ainda não tem amigos	Pas encore d’amis	Noch keine Freunde	Belum ada teman	Ancora nessun amico
+ID raqamini yozing	ID gir	Escribe un ID	Digite um ID	Saisis un ID	ID eingeben	Masukkan ID	Inserisci un ID
+Do'st qo'shildi	Arkadaş eklendi	Amigo añadido	Amigo adicionado	Ami ajouté	Freund hinzugefügt	Teman ditambahkan	Amico aggiunto
+So'rov yuborildi	İstek gönderildi	Solicitud enviada	Pedido enviado	Demande envoyée	Anfrage gesendet	Permintaan terkirim	Richiesta inviata
+O'chirildi	Silindi	Eliminado	Removido	Supprimé	Entfernt	Dihapus	Rimosso
+Bunday ID topilmadi	ID bulunamadı	ID no encontrado	ID não encontrado	ID introuvable	ID nicht gefunden	ID tidak ditemukan	ID non trovato
+O'zingizni qo'sha olmaysiz	Kendini ekleyemezsin	No puedes añadirte	Você não pode se adicionar	Tu ne peux pas t’ajouter	Du kannst dich nicht hinzufügen	Tidak bisa menambah diri sendiri	Non puoi aggiungere te stesso
+Sizning ID: {0}	ID’n: {0}	Tu ID: {0}	Seu ID: {0}	Ton ID : {0}	Deine ID: {0}	ID kamu: {0}	Il tuo ID: {0}
+{0} soat {1} daq	{0} sa {1} dk	{0}h {1}m	{0}h {1}m	{0}h {1}min	{0}h {1}m	{0}j {1}m	{0}h {1}m
+QAL'ALAR	KALELER	CASTILLOS	CASTELOS	CHÂTEAUX	BURGEN	KASTEL	CASTELLI
+Sotib olish	Satın al	Comprar	Comprar	Acheter	Kaufen	Beli	Compra
+Do'konga o'tish	Mağazaya git	Ir a la tienda	Ir à loja	Aller à la boutique	Zum Shop	Ke toko	Vai al negozio
+Qal'a sig'imi	Kale kapasitesi	Capacidad del castillo	Capacidade do castelo	Capacité du château	Burgkapazität	Kapasitas kastel	Capienza castello

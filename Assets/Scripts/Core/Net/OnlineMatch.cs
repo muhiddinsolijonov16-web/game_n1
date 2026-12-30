@@ -44,7 +44,9 @@ namespace Game.Core.Net
             foreach (Territory territory in state.Territories)
             {
                 Loadout loadout = LoadoutOf(territory.OwnerId);
-                if (loadout != null) territory.Hp = Math.Min(config.MaxHp, territory.Hp + loadout.BonusHp);
+                if (loadout == null) continue;
+                state.Players[territory.OwnerId].CapacityBonus = loadout.CapacityBonus;
+                territory.Hp = Math.Min(GameRules.MaxHpOf(state, config, territory.OwnerId), territory.Hp + loadout.BonusHp);
             }
         }
 

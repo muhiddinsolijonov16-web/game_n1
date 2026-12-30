@@ -34,7 +34,7 @@ namespace Game.Core
             Territory target = state.Territories[toId];
             if (target.OwnerId == attackerId)
             {
-                if (target.Hp < config.MaxHp) target.Hp++;
+                if (target.Hp < MaxHpOf(state, config, attackerId)) target.Hp++;
                 return;
             }
 
@@ -48,6 +48,10 @@ namespace Game.Core
             if (loserId != Territory.Neutral && CountTerritories(state, loserId) == 0)
                 Eliminate(state, loserId);
         }
+
+        /// <summary>Shu o'yinchi qal'asining eng katta sig'imi (laboratoriya qo'shimchasi bilan).</summary>
+        public static int MaxHpOf(GameState state, GameConfig config, int playerId) =>
+            config.MaxHp + (state.IsValidPlayer(playerId) ? state.Players[playerId].CapacityBonus : 0);
 
         /// <summary>
         /// Qurol zarbasi: jondan 'damage' ayiradi. Zarba jondan katta bo'lsa hudud hujumchiga o'tadi
@@ -69,7 +73,7 @@ namespace Game.Core
 
             int loserId = target.OwnerId;
             target.OwnerId = attackerId;
-            target.Hp = Math.Min(config.MaxHp, Math.Max(1, -left));
+            target.Hp = Math.Min(MaxHpOf(state, config, attackerId), Math.Max(1, -left));
             target.SpawnTicks = 0;
             if (loserId != Territory.Neutral && CountTerritories(state, loserId) == 0)
                 Eliminate(state, loserId);

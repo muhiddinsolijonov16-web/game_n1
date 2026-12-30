@@ -3,7 +3,7 @@ using Game.View;
 using UnityEngine;
 using UnityEngine.UI;
 
-// Bosh menyu: O'ynash, kunlik vazifa, laboratoriya va do'kon.
+// Bosh menyu: O'ynash, kunlik vazifa, laboratoriya, qal'alar va do'kon.
 public sealed partial class GameUI
 {
     private GameObject menu;
@@ -43,20 +43,25 @@ public sealed partial class GameUI
         UIKit.Top(dailyCount.rectTransform, 252f, 102f, 120f, 50f);
         UIKit.Icon(daily.transform, "ic_gift", 362f, 75f, 100f);
 
-        MenuTile(root, "LABORATORIYA", "ic_flask", -226f, ShowLab);
-        MenuTile(root, "DO'KON", "ic_cart", 226f, ShowShop);
+        MenuTile(root, "LABORATORIYA", "ic_flask", -304f, ShowLab);
+        RectTransform castleTile = MenuTile(root, "QAL'ALAR", null, 0f, ShowCastles);
+        castleIcon = CastlePicture(castleTile, 0f, 64f, 92f, 100f);
+        MenuTile(root, "DO'KON", "ic_cart", 304f, ShowShop);
 
         BuildInviteButton(root);
     }
 
-    private void MenuTile(RectTransform root, string label, string icon, float x, UnityEngine.Events.UnityAction click)
+    private RawImage castleIcon; // tanlangan qal'a rasmi
+
+    private RectTransform MenuTile(RectTransform root, string label, string icon, float x, UnityEngine.Events.UnityAction click)
     {
         Image tile = UIKit.Panel(root, "btn_dark");
-        UIKit.Place(tile.rectTransform, new Vector2(0.5f, 0f), x, 135f, 428f, 150f);
+        UIKit.Place(tile.rectTransform, new Vector2(0.5f, 0f), x, 120f, 292f, 180f);
         UIKit.Clickable(tile, click);
-        UIKit.Icon(tile.transform, icon, -140f, 75f, 90f);
-        Text text = UIKit.Fit(UIKit.Label(tile.transform, L.T(label), 38));
-        UIKit.Top(text.rectTransform, 58f, 75f, 260f, 80f);
+        if (icon != null) UIKit.Icon(tile.transform, icon, 0f, 64f, 90f);
+        Text text = UIKit.Fit(UIKit.Label(tile.transform, L.T(label), 36));
+        UIKit.Top(text.rectTransform, 0f, 142f, 270f, 56f);
+        return tile.rectTransform;
     }
 
     private void ShowMenu()
@@ -76,6 +81,7 @@ public sealed partial class GameUI
     private void RefreshMenu()
     {
         bool canContinue = matchStarted && !session.IsOver;
+        castleIcon.texture = SkinTexture(PlayerProfile.Skin);
         playText.text = L.T(canContinue ? "DAVOM ETISH" : "O'YNASH");
         otherButton.SetActive(canContinue);
 

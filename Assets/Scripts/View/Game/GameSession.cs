@@ -88,6 +88,7 @@ namespace Game.View
 
         private GameConfig config;
         private GameSimulation simulation;
+        private readonly ArrivalSound arrivalSound = new ArrivalSound();
         private BotController bot;
         private MapData map;
         private Camera worldCamera;
@@ -393,6 +394,7 @@ namespace Game.View
             }
 
             SyncTerritories(dt);
+            arrivalSound.Update(simulation);
 
             // Yutilgan bo'lsa, keyingi level bir marta ochiladi
             if (!resultSaved && simulation.IsOver)
@@ -473,11 +475,12 @@ namespace Game.View
                 humanPlayerId = 0;
             }
 
-            // Profil: o'yinchi qal'asiga qo'shimcha boshlang'ich askar
+            // Profil: qal'a sig'imi va qo'shimcha boshlang'ich askar
+            state.Players[humanPlayerId].CapacityBonus = PlayerProfile.CapacityBonus;
             foreach (Territory territory in state.Territories)
             {
                 if (territory.OwnerId == humanPlayerId)
-                    territory.Hp = Mathf.Min(config.MaxHp, territory.Hp + PlayerProfile.BonusHp);
+                    territory.Hp = Mathf.Min(GameRules.MaxHpOf(state, config, humanPlayerId), territory.Hp + PlayerProfile.BonusHp);
             }
 
             SetupView(state);

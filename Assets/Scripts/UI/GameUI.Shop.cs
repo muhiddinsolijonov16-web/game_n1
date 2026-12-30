@@ -3,15 +3,13 @@ using Game.View;
 using UnityEngine;
 using UnityEngine.UI;
 
-// Do'kon: olmos paketlari, tanga almashtirish va qal'a ko'rinishlari.
+// Do'kon: olmos paketlari va tanga almashtirish.
 public sealed partial class GameUI
 {
     private GameObject shop;
     private Text shopNote;
-    private readonly Button[] shopTabs = new Button[3];
-    private readonly GameObject[] shopPages = new GameObject[3];
-    private readonly Image[] skinCards = new Image[9];
-    private readonly Text[] skinTexts = new Text[9];
+    private readonly Button[] shopTabs = new Button[2];
+    private readonly GameObject[] shopPages = new GameObject[2];
 
     private static readonly int[] PackGems = { 100, 550, 1200, 2500, 6500, 12000 };
     private static readonly string[] PackPrices = { "$0.99", "$4.99", "$9.99", "$19.99", "$49.99", "$99.99" };
@@ -20,12 +18,12 @@ public sealed partial class GameUI
     {
         RectTransform w = Window("Do'kon", L.T("DO'KON"), 1640f, out shop, ShowMenu);
 
-        string[] tabs = { "Olmos", "Tanga", "Ko'rinish" };
-        for (int i = 0; i < 3; i++)
+        string[] tabs = { "Olmos", "Tanga" };
+        for (int i = 0; i < 2; i++)
         {
             int tab = i;
             shopTabs[i] = UIKit.TextButton(w, "btn_dark", L.T(tabs[i]), 40, () => ShowShopTab(tab));
-            UIKit.Top((RectTransform)shopTabs[i].transform, (i - 1) * 312f, 220f, 300f, 100f);
+            UIKit.Top((RectTransform)shopTabs[i].transform, (i - 0.5f) * 312f, 220f, 300f, 100f);
 
             RectTransform page = UIKit.Node(w, tabs[i] + " sahifasi");
             UIKit.Stretch(page);
@@ -34,7 +32,6 @@ public sealed partial class GameUI
 
         BuildGemPage((RectTransform)shopPages[0].transform);
         BuildCoinPage((RectTransform)shopPages[1].transform);
-        BuildSkinPage((RectTransform)shopPages[2].transform);
 
         shopNote = UIKit.Fit(UIKit.Label(w, "", 32));
         shopNote.color = UIKit.Gold;
@@ -95,62 +92,21 @@ public sealed partial class GameUI
         UIKit.Top((RectTransform)swap.transform, 300f, 125f, 290f, 100f);
     }
 
-    private void BuildSkinPage(RectTransform page)
-    {
-        for (int i = 0; i < PlayerProfile.SkinNames.Length; i++)
-        {
-            int skin = i;
-            Image card = UIKit.Panel(page, "row");
-            UIKit.Top(card.rectTransform, (i % 3 - 1) * 312f, 470f + (i / 3) * 374f, 300f, 362f);
-            UIKit.Clickable(card, () => OnSkin(skin));
-            skinCards[i] = card;
-
-            Text name = UIKit.Fit(UIKit.Label(card.transform, L.T(PlayerProfile.SkinNames[i]), 36));
-            UIKit.Top(name.rectTransform, 0f, 38f, 270f, 50f);
-
-            RectTransform picture = UIKit.Node(card.transform, "Qal'a");
-            UIKit.Top(picture, 0f, 176f, 200f, 216f);
-            RawImage image = picture.gameObject.AddComponent<RawImage>();
-            image.texture = Resources.Load<Texture2D>("Bases/base_" + i);
-            image.raycastTarget = false;
-
-            skinTexts[i] = UIKit.Fit(UIKit.Label(card.transform, "", 36));
-            UIKit.Top(skinTexts[i].rectTransform, 0f, 318f, 270f, 56f);
-        }
-    }
-
     private void ShowShop()
     {
         Open(shop);
         shopNote.text = string.Empty;
-        RefreshShop();
         SyncEconomy();
     }
 
     private void ShowShopTab(int tab)
     {
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < 2; i++)
         {
             shopPages[i].SetActive(i == tab);
             UIKit.Skin(shopTabs[i], i == tab ? "btn_gold" : "btn_dark");
         }
         shopNote.text = string.Empty;
-    }
-
-    private void RefreshShop()
-    {
-        for (int i = 0; i < PlayerProfile.SkinNames.Length; i++)
-        {
-            bool selected = PlayerProfile.Skin == i;
-            bool bought = PlayerProfile.IsBought(i);
-            bool gems = i == PlayerProfile.MilitarySkin;
-
-            skinTexts[i].text = selected ? L.T("Tanlangan")
-                : bought ? L.T("Tanlash")
-                : L.F(gems ? "{0} Olmos" : "{0} Tanga", PlayerProfile.SkinPrice(i));
-            skinTexts[i].color = selected ? UIKit.Green : bought ? Color.white : UIKit.Gold;
-            skinCards[i].sprite = UIKit.Art(selected ? "btn_gold" : "row");
-        }
     }
 
     private async void OnExchange(int offer)
@@ -164,31 +120,6 @@ public sealed partial class GameUI
         buying = false;
         shopNote.text = L.T(error ?? string.Empty);
         if (error == null) GameAudio.Play("coin");
-        RefreshShop();
-        RefreshTopBar();
-    }
-
-    private async void OnSkin(int skin)
-    {
-        // sotib olingan ko'rinish internetsiz ham kiyiladi
-        if (PlayerProfile.TryWear(skin))
-        {
-            GameAudio.Play("coin");
-            shopNote.text = string.Empty;
-            RefreshShop();
-            return;
-        }
-
-        if (buying) return;
-        buying = true;
-        shopNote.text = L.T("Kutilmoqda...");
-        string error = await PlayerProfile.BuySkin(skin);
-        if (this == null) return;
-
-        buying = false;
-        shopNote.text = L.T(error ?? string.Empty);
-        if (error == null) GameAudio.Play("coin");
-        RefreshShop();
         RefreshTopBar();
     }
 }

@@ -26,6 +26,7 @@ public sealed class Db(string connectionString)
             alter table players add column if not exists start_hp integer not null default 0;
             alter table players add column if not exists tank integer not null default 0;
             alter table players add column if not exists rocket integer not null default 0;
+            alter table players add column if not exists capacity integer not null default 0;
             alter table players add column if not exists skins integer not null default 15;
             alter table players add column if not exists last_claim bigint not null default 0;
             alter table players add column if not exists reward_clock timestamptz not null default 'epoch';
@@ -69,7 +70,7 @@ public sealed class Db(string connectionString)
         await using var command = _source.CreateCommand("""
             insert into players (token_hash, name) values ($1, $2)
             on conflict (token_hash) do update set token_hash = excluded.token_hash
-            returning id, name, games, wins, coins, gems, speed, start_hp, tank, rocket, skins, last_claim, rating, quest_day, quest_mask
+            returning id, name, games, wins, coins, gems, speed, start_hp, tank, rocket, skins, last_claim, rating, quest_day, quest_mask, capacity
             """);
         command.Parameters.AddWithValue(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
         command.Parameters.AddWithValue("Askar" + Random.Shared.Next(1000, 10000));
@@ -83,7 +84,7 @@ public sealed class Db(string connectionString)
             Wins = reader.GetInt32(3),
             Coins = reader.GetInt32(4),
             Gems = reader.GetInt32(5),
-            Levels = [reader.GetInt32(6), reader.GetInt32(7), reader.GetInt32(8), reader.GetInt32(9)],
+            Levels = [reader.GetInt32(6), reader.GetInt32(7), reader.GetInt32(8), reader.GetInt32(9), reader.GetInt32(15)],
             Skins = reader.GetInt32(10),
             LastClaim = reader.GetInt64(11),
             Rating = reader.GetInt32(12),
@@ -255,7 +256,7 @@ public sealed class Db(string connectionString)
     }
 
     // ustun nomlari faqat shu ro'yxatdan olinadi (mijoz matni SQL'ga qo'shilmaydi)
-    private static readonly string[] UpgradeColumns = ["speed", "start_hp", "tank", "rocket"];
+    private static readonly string[] UpgradeColumns = ["speed", "start_hp", "tank", "rocket", "capacity"];
 
     /// <summary>Bitta daraja sotib oladi. Tekshiruv va to'lov bitta so'rovda.</summary>
     public async Task<bool> BuyUpgrade(long id, int upgrade, int level, int price)

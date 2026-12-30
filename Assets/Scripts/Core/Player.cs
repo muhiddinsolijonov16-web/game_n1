@@ -7,6 +7,9 @@ namespace Game.Core
         public bool IsBot { get; }
         public bool IsEliminated { get; set; }
 
+        /// <summary>Qal'a sig'imiga laboratoriyadan qo'shimcha (bot va neytralda 0).</summary>
+        public int CapacityBonus { get; set; }
+
         /// <summary>Yangi o'yinchi yaratadi.</summary>
         public Player(int id, bool isBot)
         {

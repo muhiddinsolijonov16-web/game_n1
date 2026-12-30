@@ -16,12 +16,13 @@ public sealed partial class GameUI
         if (profile.activeSelf) RefreshProfile();
         if (quests.activeSelf) RefreshQuests();
         if (lab.activeSelf) RefreshLab();
-        if (shop.activeSelf) RefreshShop();
+        if (castles.activeSelf) RefreshCastles();
         if (online) return;
 
         string note = L.T("Internet yo'q: xarid qilib bo'lmaydi");
         if (lab.activeSelf) labNote.text = note;
         if (shop.activeSelf) shopNote.text = note;
+        if (castles.activeSelf) castleNote.text = note;
         if (quests.activeSelf) questNote.text = L.T("Internet yo'q: mukofot olib bo'lmaydi");
     }
 }
