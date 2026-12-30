@@ -184,7 +184,38 @@ app.MapPost("/friends/{action}", async (string action, HttpRequest request) =>
     return Results.Ok();
 });
 
-// offline level yutildi. Olmos beradigan endpoint ataylab yo'q: olmos faqat pulga
+// kunlik vazifa mukofoti (kuniga bir marta)
+app.MapPost("/me/quest", async (HttpRequest request) =>
+{
+    if (db is null) return Results.StatusCode(503);
+    string token = TokenOf(request);
+    if (token is null) return Results.Unauthorized();
+    if (!int.TryParse(request.Query["id"], out int quest) || quest < 0 || quest > Economy.QuestChest)
+        return Results.BadRequest();
+
+    var profile = await Account(request.HttpContext, token);
+    if (profile is null) return Results.StatusCode(429);
+    if (!await db.ClaimQuest(profile.Id, quest, Economy.DayOf(DateTime.UtcNow))) return Results.Conflict();
+    return ProfileText(await db.GetOrCreate(token));
+});
+
+// tanga <-> olmos almashtirish; coins va gems = telefon bilgan balans
+app.MapPost("/me/exchange", async (HttpRequest request) =>
+{
+    if (db is null) return Results.StatusCode(503);
+    string token = TokenOf(request);
+    if (token is null) return Results.Unauthorized();
+    if (!int.TryParse(request.Query["id"], out int offer) || offer < 0 || offer >= Economy.ExchangeCoins.Length
+        || !int.TryParse(request.Query["coins"], out int coins) || !int.TryParse(request.Query["gems"], out int gems))
+        return Results.BadRequest();
+
+    var profile = await Account(request.HttpContext, token);
+    if (profile is null) return Results.StatusCode(429);
+    if (!await db.Exchange(profile.Id, offer, coins, gems)) return Results.Conflict();
+    return ProfileText(await db.GetOrCreate(token));
+});
+
+// offline level yutildi. Olmos faqat pulga yoki tangaga almashtirib olinadi
 app.MapPost("/me/reward", async (HttpRequest request) =>
 {
     if (db is null) return Results.StatusCode(503);

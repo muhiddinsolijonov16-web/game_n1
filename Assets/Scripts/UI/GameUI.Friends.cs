@@ -26,78 +26,84 @@ public sealed partial class GameUI
     private bool waitingFriend;
 
     // Asosiy menyudagi "sizni chaqiryapti" tugmasi, chaqiruv bo'lsagina ko'rinadi
-    private void BuildInviteButton(RectTransform area)
+    private void BuildInviteButton(RectTransform root)
     {
-        inviteButton = CreateButton(area, "Chaqiruv tugmasi", "Chaqiruv", ButtonColor, 40, () =>
+        inviteButton = UIKit.TextButton(root, "btn_green", "", 40, () =>
         {
             inviteButton.gameObject.SetActive(false);
             StartOnline(inviterId);
         });
-        Place((RectTransform)inviteButton.transform, new Vector2(0.5f, 0f), new Vector2(0f, 850f), new Vector2(900f, 110f));
+        UIKit.Place((RectTransform)inviteButton.transform, new Vector2(0.5f, 0f), 0f, 790f, 900f, 120f);
         inviteButton.gameObject.SetActive(false);
     }
 
-    private void BuildFriends(RectTransform canvas)
+    private void BuildFriends()
     {
-        Image dim = CreateImage(canvas, "Do'stlar oynasi", new Color(0.04f, 0.08f, 0.18f, 0.98f));
-        dim.raycastTarget = true;
-        Stretch(dim.rectTransform, Vector2.zero, Vector2.one);
-        friendsPanel = dim.gameObject;
+        RectTransform w = Overlay("Do'stlar oynasi", L.T("DO'STLAR"), out friendsPanel);
 
-        Vector2 center = new Vector2(0.5f, 0.5f);
-        Text title = CreateText(dim.rectTransform, "Sarlavha", 64, TextAnchor.MiddleCenter);
-        title.text = "DO'STLAR";
-        Place(title.rectTransform, center, new Vector2(0f, 800f), new Vector2(900f, 110f));
-
-        Image box = CreateImage(dim.rectTransform, "ID maydoni", SecondButtonColor);
+        Image box = UIKit.Panel(w, "slot");
         box.raycastTarget = true;
-        Place(box.rectTransform, center, new Vector2(-190f, 660f), new Vector2(520f, 100f));
-        Text typed = CreateText(box.rectTransform, "ID", 46, TextAnchor.MiddleCenter);
-        Stretch(typed.rectTransform, Vector2.zero, Vector2.one);
-        Text hint = CreateText(box.rectTransform, "Izoh", 40, TextAnchor.MiddleCenter);
-        hint.text = "Do'stingiz ID si";
+        UIKit.Top(box.rectTransform, -190f, 270f, 560f, 104f);
+        Text typed = UIKit.Label(box.transform, "", 46);
+        UIKit.Stretch(typed.rectTransform);
+        Text hint = UIKit.Label(box.transform, L.T("Do'stingiz ID si"), 38);
         hint.color = new Color(1f, 1f, 1f, 0.45f);
-        Stretch(hint.rectTransform, Vector2.zero, Vector2.one);
+        UIKit.Stretch(hint.rectTransform);
         friendInput = box.gameObject.AddComponent<InputField>();
         friendInput.textComponent = typed;
         friendInput.placeholder = hint;
         friendInput.contentType = InputField.ContentType.IntegerNumber;
         friendInput.characterLimit = 12;
 
-        Button add = CreateButton(dim.rectTransform, "Qo'shish", "Qo'shish", ButtonColor, 42, OnAddFriend);
-        Place((RectTransform)add.transform, center, new Vector2(270f, 660f), new Vector2(320f, 100f));
+        Button add = UIKit.TextButton(w, "btn_blue", L.T("Qo'shish"), 40, OnAddFriend);
+        UIKit.Top((RectTransform)add.transform, 290f, 270f, 340f, 104f);
 
-        friendsNote = CreateText(dim.rectTransform, "Xabar", 36, TextAnchor.MiddleCenter);
-        Place(friendsNote.rectTransform, center, new Vector2(0f, 560f), new Vector2(960f, 70f));
+        friendsNote = UIKit.Fit(UIKit.Label(w, "", 36));
+        friendsNote.color = UIKit.Gold;
+        UIKit.Top(friendsNote.rectTransform, 0f, 370f, 960f, 70f);
 
         for (int i = 0; i < FriendRows; i++)
         {
             int row = i;
-            RectTransform line = CreateRect(dim.rectTransform, "Qator " + i);
-            Place(line, center, new Vector2(0f, 450f - i * 130f), new Vector2(980f, 115f));
+            Image line = UIKit.Panel(w, "row");
+            UIKit.Top(line.rectTransform, 0f, 480f + i * 134f, 980f, 126f);
             friendRows[i] = line.gameObject;
 
-            friendNames[i] = CreateText(line, "Ism", 36, TextAnchor.MiddleLeft);
+            friendNames[i] = UIKit.Fit(UIKit.Label(line.transform, "", 36, TextAnchor.MiddleLeft));
             friendNames[i].supportRichText = false;
-            Place(friendNames[i].rectTransform, center, new Vector2(-240f, 0f), new Vector2(480f, 110f));
+            UIKit.Top(friendNames[i].rectTransform, -220f, 63f, 480f, 100f);
 
-            friendActions[i] = CreateButton(line, "Amal", "Chaqirish", ButtonColor, 36, () => OnFriendAction(row));
-            Place((RectTransform)friendActions[i].transform, center, new Vector2(180f, 0f), new Vector2(330f, 95f));
+            friendActions[i] = UIKit.TextButton(line.transform, "btn_blue", "", 34, () => OnFriendAction(row));
+            UIKit.Top((RectTransform)friendActions[i].transform, 210f, 63f, 340f, 96f);
 
-            friendRemoves[i] = CreateButton(line, "O'chirish", "X", SecondButtonColor, 40, () => OnFriendRemove(row));
-            Place((RectTransform)friendRemoves[i].transform, center, new Vector2(430f, 0f), new Vector2(110f, 95f));
+            friendRemoves[i] = UIKit.TextButton(line.transform, "btn_red", "X", 40, () => OnFriendRemove(row));
+            UIKit.Top((RectTransform)friendRemoves[i].transform, 428f, 63f, 96f, 96f);
         }
 
-        friendNext = CreateButton(dim.rectTransform, "Keyingi", "Keyingi sahifa", SecondButtonColor, 38, () =>
+        friendNext = UIKit.TextButton(w, "btn_dark", L.T("Keyingi sahifa"), 38, () =>
         {
             friendPage++;
             ShowFriends();
         });
-        Place((RectTransform)friendNext.transform, center, new Vector2(0f, -500f), new Vector2(420f, 90f));
+        UIKit.Top((RectTransform)friendNext.transform, 0f, 1430f, 460f, 96f);
 
-        Button back = CreateButton(dim.rectTransform, "Orqaga", "Orqaga", SecondButtonColor, 44, () => friendsPanel.SetActive(false));
-        Place((RectTransform)back.transform, center, new Vector2(0f, -720f), new Vector2(520f, 110f));
+        Button back = UIKit.TextButton(w, "btn_dark", L.T("Orqaga"), 44, () => friendsPanel.SetActive(false));
+        UIKit.Top((RectTransform)back.transform, 0f, 1570f, 520f, 120f);
         friendsPanel.SetActive(false);
+    }
+
+    // Profil ustida ochiladigan to'liq oyna
+    private RectTransform Overlay(string name, string title, out GameObject screen)
+    {
+        Image dim = UIKit.Box(safeRoot, name, new Color(0.03f, 0.06f, 0.14f, 0.98f));
+        dim.raycastTarget = true;
+        UIKit.Stretch(dim.rectTransform, -200f, -200f, -200f, -200f);
+        screen = dim.gameObject;
+
+        RectTransform window = UIKit.Node(dim.transform, "Oyna");
+        UIKit.Place(window, new Vector2(0.5f, 0.5f), 0f, 0f, 1040f, 1660f);
+        UIKit.Title(window, title, 100f, 640f);
+        return window;
     }
 
     private void OnFriends()
@@ -107,7 +113,7 @@ public sealed partial class GameUI
         friendPage = 0;
         friendList.Clear();
         ShowFriends();
-        friendsNote.text = "Yuklanmoqda...";
+        friendsNote.text = L.T("Yuklanmoqda...");
         nextFriendPoll = 0f; // keyingi kadrda yuklanadi
     }
 
@@ -126,7 +132,7 @@ public sealed partial class GameUI
         if (table == null)
         {
             inviteButton.gameObject.SetActive(false);
-            friendsNote.text = "Serverga ulanib bo'lmadi";
+            friendsNote.text = L.T("Serverga ulanib bo'lmadi");
             return;
         }
 
@@ -137,15 +143,15 @@ public sealed partial class GameUI
             if (cells.Length == 4) friendList.Add(cells);
         }
 
-        if (friendsNote.text == "Yuklanmoqda..." || friendsNote.text == "Serverga ulanib bo'lmadi")
-            friendsNote.text = friendList.Count == 0 ? "Hali do'stingiz yo'q" : string.Empty;
+        if (friendsNote.text == L.T("Yuklanmoqda...") || friendsNote.text == L.T("Serverga ulanib bo'lmadi"))
+            friendsNote.text = friendList.Count == 0 ? L.T("Hali do'stingiz yo'q") : string.Empty;
         ShowFriends();
 
         string[] invite = friendList.Find(f => f[0] == "i");
         inviteButton.gameObject.SetActive(invite != null);
         if (invite == null) return;
         inviterId = long.Parse(invite[1]);
-        inviteButton.GetComponentInChildren<Text>(true).text = invite[2] + " chaqiryapti: o'ynash";
+        inviteButton.GetComponentInChildren<Text>(true).text = L.F("{0} chaqiryapti: o'ynash", invite[2]);
     }
 
     private void ShowFriends()
@@ -161,7 +167,7 @@ public sealed partial class GameUI
             string[] friend = friendList[index];
             friendNames[i].text = friend[2] + "  (" + friend[3] + ")";
             friendActions[i].GetComponentInChildren<Text>(true).text =
-                friend[0] == "i" ? "O'ynash" : friend[0] == "r" ? "Qabul qilish" : "Chaqirish";
+                L.T(friend[0] == "i" ? "O'YNASH" : friend[0] == "r" ? "Qabul qilish" : "Chaqirish");
         }
         friendNext.gameObject.SetActive(friendList.Count > FriendRows);
     }
@@ -179,8 +185,7 @@ public sealed partial class GameUI
         }
 
         friendsPanel.SetActive(false);
-        accountPanel.SetActive(false);
-        inviteButton.gameObject.SetActive(false);
+                inviteButton.gameObject.SetActive(false);
         StartOnline(id);
     }
 
@@ -195,7 +200,7 @@ public sealed partial class GameUI
         long id;
         if (!long.TryParse(friendInput.text, out id) || id <= 0)
         {
-            friendsNote.text = "ID raqamini yozing";
+            friendsNote.text = L.T("ID raqamini yozing");
             return;
         }
         ChangeFriend("add", id, "So'rov yuborildi");
@@ -203,14 +208,14 @@ public sealed partial class GameUI
 
     private async void ChangeFriend(string action, long id, string success)
     {
-        friendsNote.text = "Kutilmoqda...";
+        friendsNote.text = L.T("Kutilmoqda...");
         int status = await ProfileApi.ChangeFriend(GameSession.ServerUrl, GameSession.Token, action, id);
         if (this == null) return;
 
-        friendsNote.text = status == 200 ? success
+        friendsNote.text = L.T(status == 200 ? success
             : status == 404 ? "Bunday ID topilmadi"
             : status == 400 ? "O'zingizni qo'sha olmaysiz"
-            : "Serverga ulanib bo'lmadi";
+            : "Serverga ulanib bo'lmadi");
         if (status == 200) friendInput.text = string.Empty;
         nextFriendPoll = 0f;
     }

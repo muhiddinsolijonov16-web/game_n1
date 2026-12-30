@@ -20,6 +20,23 @@ namespace Game.Core
 
         public const int OnlineWinReward = 20;
 
+        // ------------------------------------------------ kunlik vazifalar
+        public const int QuestPlay = 0, QuestMinutes = 1, QuestWin = 2, QuestOnline = 3, QuestChest = 4;
+        public const int QuestCount = 4;
+        // vazifa maqsadi: 3 ta jang, 10 daqiqa, 2 ta g'alaba, 1 ta online jang
+        public static readonly int[] QuestTargets = { 3, 10, 2, 1 };
+        // oxirgisi - hamma vazifa uchun sandiq. Kuniga eng ko'pi 230 tanga
+        public static readonly int[] QuestRewards = { 40, 30, 60, 50, 50 };
+        public const int AllQuestsMask = 15;
+
+        /// <summary>Toshkent vaqti bo'yicha kun raqami (server ham, o'yin ham shunday sanaydi).</summary>
+        public static int DayOf(DateTime utc) => (int)(utc.AddHours(5).Date - new DateTime(1970, 1, 1)).TotalDays;
+
+        // ------------------------------------------------ almashtirish
+        // har bir taklif: tanga o'zgarishi va olmos o'zgarishi
+        public static readonly int[] ExchangeCoins = { -1000, 200, 1200, 2600 };
+        public static readonly int[] ExchangeGems = { 20, -10, -50, -100 };
+
         public const int StartRating = 1000;
         public const int RatingK = 32;
         // bir juftlikning 24 soatdagi shuncha o'yini reyting va tanga beradi
@@ -28,7 +45,7 @@ namespace Game.Core
         // bundan qisqa online o'yin tanga bermaydi (darhol taslim bo'lib tanga yig'ishga qarshi)
         public const int MinRewardSeconds = 30;
         // online o'yindan bir kunda shundan ko'p tanga olinmaydi (ko'p hisobli aldashga qarshi)
-        public const int OnlineDailyCoinCap = 200;
+        public const int OnlineDailyCoinCap = 100;
 
         /// <summary>
         /// Elo reytingining o'zgarishi: har bir o'yinchi qolganlarning har biri bilan solishtiriladi.
@@ -60,7 +77,7 @@ namespace Game.Core
             return changes;
         }
 
-        public static int LevelReward(int level) => 10 + level * 2;
+        public static int LevelReward(int level) => 20 + level * 3;
 
         /// <summary>Hozirgi darajadan keyingisiga o'tish narxi (tangada).</summary>
         public static int PriceOf(int upgrade, int level) =>
@@ -88,6 +105,8 @@ namespace Game.Core
         public int Skins = Economy.FreeSkinMask;
         public long LastClaim;
         public int Rating = Economy.StartRating;
+        public int QuestDay;
+        public int QuestMask; // shu kuni olingan mukofotlar (bit-niqob)
 
         public bool Owns(int skin) => (Skins & (1 << skin)) != 0;
 
@@ -97,7 +116,8 @@ namespace Game.Core
             text.Append(Id).Append('\n').Append(Name).Append('\n').Append(Games).Append('\n').Append(Wins)
                 .Append('\n').Append(Coins).Append('\n').Append(Gems);
             foreach (int level in Levels) text.Append('\n').Append(level);
-            return text.Append('\n').Append(Skins).Append('\n').Append(LastClaim).Append('\n').Append(Rating).ToString();
+            return text.Append('\n').Append(Skins).Append('\n').Append(LastClaim).Append('\n').Append(Rating)
+                .Append('\n').Append(QuestDay).Append('\n').Append(QuestMask).ToString();
         }
 
         /// <summary>Buzuq matnda null qaytaradi.</summary>
@@ -122,6 +142,11 @@ namespace Game.Core
                 };
                 for (int i = 0; i < Economy.UpgradeCount; i++) state.Levels[i] = int.Parse(lines[6 + i]);
                 if (lines.Length > 8 + Economy.UpgradeCount) state.Rating = int.Parse(lines[8 + Economy.UpgradeCount]);
+                if (lines.Length > 10 + Economy.UpgradeCount)
+                {
+                    state.QuestDay = int.Parse(lines[9 + Economy.UpgradeCount]);
+                    state.QuestMask = int.Parse(lines[10 + Economy.UpgradeCount]);
+                }
                 return state;
             }
             catch (FormatException) { return null; }

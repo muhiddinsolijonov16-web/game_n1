@@ -76,6 +76,87 @@ public static class PlayerProfile
         _ = Sync();
     }
 
+    // ------------------------------------------------------------ ism, vazifa va almashtirish
+
+    private const string NameKey = "pending_name"; // serverga hali yuborilmagan ism
+
+    public static ProfileState Server => Cached;
+
+    /// <summary>Ekranda ko'rinadigan ism.</summary>
+    public static string DisplayName
+    {
+        get
+        {
+            string pending = PlayerPrefs.GetString(NameKey, string.Empty);
+            if (pending.Length > 0) return pending;
+            string name = Cached.Name;
+            return string.IsNullOrEmpty(name) ? "Askar" : name;
+        }
+    }
+
+    public static bool IsValidName(string name) =>
+        name != null && name.Length >= 3 && name.Length <= 16
+        && System.Linq.Enumerable.All(name, c => char.IsLetterOrDigit(c) || c == ' ' || c == '_' || c == '\'' || c == '’');
+
+    // Ismni o'zgartiradi. Internet bo'lmasa, keyin yuboriladi. Xato bo'lsa sababini qaytaradi
+    public static async Task<string> Rename(string name)
+    {
+        name = (name ?? string.Empty).Trim();
+        if (!IsValidName(name)) return "Ism 3-16 ta belgi bo'lsin";
+
+        await Gate.WaitAsync();
+        try
+        {
+            ProfileReply reply = await ProfileApi.Rename(GameSession.ServerUrl, GameSession.Token, name);
+            if (reply.Status == 400) return "Bu ism mumkin emas";
+            if (reply.State == null) PlayerPrefs.SetString(NameKey, name);
+            else PlayerPrefs.DeleteKey(NameKey);
+            Store(reply.State);
+            PlayerPrefs.Save();
+            return reply.State != null ? null : "Ism saqlandi, internet bo'lganda yuboriladi";
+        }
+        finally { Gate.Release(); }
+    }
+
+    /// <summary>Bugun shu vazifaning mukofoti olinganmi.</summary>
+    public static bool QuestClaimed(int quest)
+    {
+        ProfileState state = Cached;
+        return state.QuestDay == Economy.DayOf(System.DateTime.UtcNow) && (state.QuestMask & (1 << quest)) != 0;
+    }
+
+    public static async Task<string> ClaimQuest(int quest)
+    {
+        if (!await Sync()) return "Internet yo'q yoki server o'chiq";
+
+        await Gate.WaitAsync();
+        try
+        {
+            ProfileReply reply = await ProfileApi.ClaimQuest(GameSession.ServerUrl, GameSession.Token, quest);
+            Store(reply.State);
+            return reply.State != null ? null : "Mukofotni hozir olib bo'lmaydi";
+        }
+        finally { Gate.Release(); }
+    }
+
+    public static async Task<string> Exchange(int offer)
+    {
+        if (!await Sync()) return "Internet yo'q yoki server o'chiq";
+
+        await Gate.WaitAsync();
+        try
+        {
+            ProfileState now = Cached;
+            if (now.Coins + Economy.ExchangeCoins[offer] < 0) return "Tanga yetarli emas";
+            if (now.Gems + Economy.ExchangeGems[offer] < 0) return "Olmos yetarli emas";
+            ProfileReply reply = await ProfileApi.Exchange(
+                GameSession.ServerUrl, GameSession.Token, offer, now.Coins, now.Gems);
+            Store(reply.State);
+            return reply.State != null ? null : "Xarid amalga oshmadi";
+        }
+        finally { Gate.Release(); }
+    }
+
     // Navbatdagi mukofotlarni yuboradi va profilni oladi. false = serverga ulanib bo'lmadi
     public static async Task<bool> Sync()
     {
@@ -97,6 +178,15 @@ public static class PlayerProfile
 
             ProfileState state = await ProfileApi.Load(GameSession.ServerUrl, GameSession.Token);
             Store(state);
+
+            string pendingName = PlayerPrefs.GetString(NameKey, string.Empty);
+            if (state != null && pendingName.Length > 0)
+            {
+                ProfileReply renamed = await ProfileApi.Rename(GameSession.ServerUrl, GameSession.Token, pendingName);
+                // 400: ism rad etildi, qayta yuborilmaydi
+                if (renamed.State != null || renamed.Status == 400) PlayerPrefs.DeleteKey(NameKey);
+                Store(renamed.State);
+            }
             return state != null;
         }
         finally { Gate.Release(); }
@@ -228,6 +318,8 @@ public static class PlayerProfile
         PlayerPrefs.DeleteKey(SeqKey);
         PlayerPrefs.DeleteKey(WonKey);
         PlayerPrefs.DeleteKey(SkinKey);
+        PlayerPrefs.DeleteKey(NameKey);
+        PlayerStats.ForgetAll();
     }
 
     private static void Store(ProfileState state)
@@ -273,7 +365,7 @@ public static class PlayerProfile
 
     // ------------------------------------------------------------ olmos va skinlar
 
- // 0-3 tekin ranglar, 4-7 tangaga, 8 (harbiy) olmosga. Olmos o'yinda berilmaydi, faqat pulga
+ // 0-3 tekin ranglar, 4-7 tangaga, 8 (harbiy) olmosga
     public static readonly string[] SkinNames =
         { "Qizil", "Ko'k", "Yashil", "Sariq", "Binafsha", "To'q sariq", "Qora", "Oltin", "Harbiy" };
     public const int FreeSkins = Economy.FreeSkins;

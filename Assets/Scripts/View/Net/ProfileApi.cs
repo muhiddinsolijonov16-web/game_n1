@@ -92,6 +92,19 @@ namespace Game.View
             return Send(HttpMethod.Post, BaseUrl(socketUrl) + "/me/skin?id=" + id, token);
         }
 
+        /// <summary>Kunlik vazifa mukofotini oladi. 409 = olib bo'lingan yoki shart bajarilmagan.</summary>
+        public static Task<ProfileReply> ClaimQuest(string socketUrl, string token, int quest)
+        {
+            return Send(HttpMethod.Post, BaseUrl(socketUrl) + "/me/quest?id=" + quest, token);
+        }
+
+        /// <summary>Tanga va olmosni almashtiradi. 409 = mablag' yetarli emas yoki balans eskirgan.</summary>
+        public static Task<ProfileReply> Exchange(string socketUrl, string token, int offer, int coins, int gems)
+        {
+            return Send(HttpMethod.Post,
+                BaseUrl(socketUrl) + "/me/exchange?id=" + offer + "&coins=" + coins + "&gems=" + gems, token);
+        }
+
         // ws://host:5000/ws -> http://host:5000
         private static string BaseUrl(string socketUrl)
         {

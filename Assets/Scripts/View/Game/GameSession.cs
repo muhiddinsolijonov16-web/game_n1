@@ -117,6 +117,12 @@ namespace Game.View
         private bool resultSaved;
         private WeaponLayer weapons;
 
+        /// <summary>Har yangi o'yinda oshadi (statistika bir o'yinni ikki marta yozmasin).</summary>
+        public int MatchNumber { get; private set; }
+
+        /// <summary>Shu o'yinda odam o'yinchi yuborgan askarlar soni.</summary>
+        public int SoldiersSent { get; private set; }
+
         /// <summary>Kartasi bosib tanlangan qurol: otadigan qal'ani o'yinchi o'zi tanlaydi.</summary>
         public PlayerProfile.Weapon? Armed { get; private set; }
 
@@ -130,7 +136,7 @@ namespace Game.View
             }
 
             Armed = w;
-            ShowToast(PlayerProfile.CostOf(w) + " dan ko'p askari bor qal'adan nishonga torting");
+            ShowToast(L.F("{0} dan ko'p askari bor qal'adan nishonga torting", PlayerProfile.CostOf(w)));
         }
 
         public void Disarm() { Armed = null; }
@@ -209,8 +215,8 @@ namespace Game.View
 
             if (fromId >= 0) return true;
             reason = weapon == PlayerProfile.Weapon.Tank
-                ? "Qo'shni qal'ada kamida " + (cost + 1) + " askar kerak"
-                : "Bitta qal'ada kamida " + (cost + 1) + " askar kerak";
+                ? L.F("Qo'shni qal'ada kamida {0} askar kerak", cost + 1)
+                : L.F("Bitta qal'ada kamida {0} askar kerak", cost + 1);
             return false;
         }
 
@@ -527,6 +533,8 @@ namespace Game.View
             }
 
             simulation = new GameSimulation(config, state);
+            MatchNumber++;
+            SoldiersSent = 0;
             weapons = new WeaponLayer();
             WeaponDragging = false;
             Armed = null;
@@ -734,6 +742,7 @@ namespace Game.View
 
             if (IsOnlineMatch)
             {
+                SoldiersSent += GameRules.SendableCount(config, state.Territories[fromId]);
                 SendCommand(CommandType.Send, fromId, toId);
                 GameAudio.Play("send");
                 return;
@@ -747,6 +756,7 @@ namespace Game.View
             }
 
             GameAudio.Play("send");
+            SoldiersSent += state.Soldiers.Count - before;
 
             // Profil: yangi chiqqan askarlarni tezlashtirish (botlarga ta'sir qilmaydi)
             float speed = PlayerProfile.SpeedMultiplier;
@@ -760,7 +770,7 @@ namespace Game.View
 
         private void ShowToast(string text)
         {
-            toastText = text;
+            toastText = L.T(text);
             toastUntil = Time.unscaledTime + Mathf.Max(0.2f, toastSeconds);
         }
 

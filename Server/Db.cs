@@ -47,6 +47,8 @@ public sealed class Db(string connectionString)
                 primary key (from_id, to_id)
             );
             alter table players add column if not exists google_sub text;
+            alter table players add column if not exists quest_day integer not null default 0;
+            alter table players add column if not exists quest_mask integer not null default 0;
             create unique index if not exists players_google on players (google_sub)
             """);
         await command.ExecuteNonQueryAsync();
@@ -67,7 +69,7 @@ public sealed class Db(string connectionString)
         await using var command = _source.CreateCommand("""
             insert into players (token_hash, name) values ($1, $2)
             on conflict (token_hash) do update set token_hash = excluded.token_hash
-            returning id, name, games, wins, coins, gems, speed, start_hp, tank, rocket, skins, last_claim, rating
+            returning id, name, games, wins, coins, gems, speed, start_hp, tank, rocket, skins, last_claim, rating, quest_day, quest_mask
             """);
         command.Parameters.AddWithValue(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
         command.Parameters.AddWithValue("Askar" + Random.Shared.Next(1000, 10000));
@@ -84,7 +86,9 @@ public sealed class Db(string connectionString)
             Levels = [reader.GetInt32(6), reader.GetInt32(7), reader.GetInt32(8), reader.GetInt32(9)],
             Skins = reader.GetInt32(10),
             LastClaim = reader.GetInt64(11),
-            Rating = reader.GetInt32(12)
+            Rating = reader.GetInt32(12),
+            QuestDay = reader.GetInt32(13),
+            QuestMask = reader.GetInt32(14)
         };
     }
 
@@ -193,6 +197,61 @@ public sealed class Db(string connectionString)
         command.Parameters.AddWithValue(coins);
         command.Parameters.AddWithValue(seq);
         await command.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>
+    /// Kunlik vazifa mukofoti: har vazifa kuniga bir marta. Sandiq faqat 4 tasi olingach,
+    /// online vazifa faqat bugun online o'yin bo'lgan bo'lsa beriladi.
+    /// </summary>
+    public async Task<bool> ClaimQuest(long id, int quest, int day)
+    {
+        if (quest == Economy.QuestOnline)
+        {
+            await using var check = _source.CreateCommand("""
+                select 1 from matches
+                where (first_id = $1 or second_id = $1)
+                  and (played_at at time zone 'Asia/Tashkent')::date = (now() at time zone 'Asia/Tashkent')::date
+                limit 1
+                """);
+            check.Parameters.AddWithValue(id);
+            await using var reader = await check.ExecuteReaderAsync();
+            if (!await reader.ReadAsync()) return false;
+        }
+
+        int need = quest == Economy.QuestChest ? Economy.AllQuestsMask : 0;
+        await using var command = _source.CreateCommand("""
+            update players
+            set coins = coins + $2,
+                quest_mask = (case when quest_day = $3 then quest_mask else 0 end) | $4,
+                quest_day = $3
+            where id = $1
+              and (case when quest_day = $3 then quest_mask else 0 end) & $4 = 0
+              and (case when quest_day = $3 then quest_mask else 0 end) & $5 = $5
+            """);
+        command.Parameters.AddWithValue(id);
+        command.Parameters.AddWithValue(Economy.QuestRewards[quest]);
+        command.Parameters.AddWithValue(day);
+        command.Parameters.AddWithValue(1 << quest);
+        command.Parameters.AddWithValue(need);
+        return await command.ExecuteNonQueryAsync() == 1;
+    }
+
+    /// <summary>
+    /// Tanga va olmosni almashtiradi. coins/gems = telefon bilgan balans:
+    /// so'rov takrorlansa, ikkinchi marta almashtirilmaydi.
+    /// </summary>
+    public async Task<bool> Exchange(long id, int offer, int coins, int gems)
+    {
+        await using var command = _source.CreateCommand("""
+            update players set coins = coins + $2, gems = gems + $3
+            where id = $1 and coins = $4 and gems = $5 and coins + $2 >= 0 and gems + $3 >= 0
+            """);
+        command.Parameters.AddWithValue(id);
+        command.Parameters.AddWithValue(Economy.ExchangeCoins[offer]);
+        command.Parameters.AddWithValue(Economy.ExchangeGems[offer]);
+        command.Parameters.AddWithValue(coins);
+        command.Parameters.AddWithValue(gems);
+        return await command.ExecuteNonQueryAsync() == 1;
     }
 
     // ustun nomlari faqat shu ro'yxatdan olinadi (mijoz matni SQL'ga qo'shilmaydi)

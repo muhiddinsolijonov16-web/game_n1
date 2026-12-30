@@ -47,7 +47,7 @@ namespace Game.View
         public string NameOf(int playerId)
         {
             if (playerId < 0 || playerId >= playerNames.Length) return "Raqib";
-            return playerNames[playerId] ?? "Raqib " + (playerId + 1);
+            return playerNames[playerId] ?? L.T("Raqib") + " " + (playerId + 1);
         }
 
         /// <summary>O'yin paytida aloqa uzilgan, qayta ulanishga urinilmoqda.</summary>

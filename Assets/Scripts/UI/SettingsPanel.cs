@@ -1,201 +1,101 @@
 using Game.View;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-/// <summary>Sozlamalar oynasi: musiqa va effekt balandligi, titrash. Hammasi kod bilan yasaladi.</summary>
-public static class SettingsPanel
+// Sozlamalar: til, musiqa, effektlar, titrash, Google va hisob.
+public sealed partial class GameUI
 {
-    private static readonly Color Dim = new Color(0.02f, 0.05f, 0.12f, 0.85f);
-    private static readonly Color Window = new Color(0.06f, 0.13f, 0.28f, 1f);
-    private static readonly Color Blue = new Color(0.20f, 0.55f, 0.95f, 1f);
-    private static readonly Color Gray = new Color(0.30f, 0.36f, 0.50f, 1f);
-    private static readonly Color Gold = new Color(1f, 0.82f, 0.28f, 1f);
+    private GameObject settings;
+    private Text settingsNote;
+    private float restoreUntil;
+    private float switchUntil;
+    private float deleteUntil;
+    private bool accountBusy;
 
-    public static GameObject Build(RectTransform parent, Font font)
+    private void BuildSettings()
     {
-        // butun ekranni qoraytiradi va orqadagi tugmalar bosilmaydi
-        Image dim = MakeImage(parent, "Sozlamalar", Dim);
-        dim.raycastTarget = true;
-        Fill(dim.rectTransform, Vector2.zero, Vector2.one);
-        // xavfsiz maydondan tashqaridagi chetlar ham qoraysin
-        dim.rectTransform.offsetMin = new Vector2(-200f, -200f);
-        dim.rectTransform.offsetMax = new Vector2(200f, 200f);
-        GameObject root = dim.gameObject;
+        RectTransform w = Window("Sozlamalar", L.T("SOZLAMALAR"), 1520f, out settings, CloseSettings);
 
-        Image window = MakeImage(dim.rectTransform, "Oyna", Window);
-        window.raycastTarget = true;
-        RectTransform box = window.rectTransform;
-        Put(box, Vector2.zero, new Vector2(900f, 1660f));
+        // til: bosilganda navbatdagisiga o'tadi
+        RectTransform language = SettingRow(w, "ic_lang", "Til / Language", 250f);
+        Button pick = UIKit.TextButton(language, "btn_dark", L.T("O'zbekcha") + "  ▼", 36, NextLanguage);
+        UIKit.Top((RectTransform)pick.transform, 250f, 70f, 380f, 100f);
+        UIKit.Stretch(UIKit.TextOf(pick).rectTransform, 110f, 8f, 16f, 8f);
+        Image flag = UIKit.Box(pick.transform, "Bayroq", Color.white);
+        flag.sprite = UIKit.Art(L.Language == 0 ? "flag_uz" : L.Language == 1 ? "flag_ru" : "flag_en");
+        UIKit.Place(flag.rectTransform, new Vector2(0f, 0.5f), 70f, 0f, 78f, 52f);
 
-        MakeText(box, font, "SOZLAMALAR", 70, TextAnchor.MiddleCenter, new Vector2(0f, 740f), 800f).color = Gold;
+        Toggle(SettingRow(w, "ic_music", "Musiqa", 404f),
+            () => GameAudio.MusicVolume > 0.01f, on => GameAudio.MusicVolume = on ? 0.7f : 0f);
+        Toggle(SettingRow(w, "ic_sound", "Effektlar", 558f),
+            () => GameAudio.SfxVolume > 0.01f, on => GameAudio.SfxVolume = on ? 1f : 0f);
+        Toggle(SettingRow(w, "ic_vibrate", "Titrash", 712f),
+            () => GameAudio.Vibration, on =>
+            {
+                GameAudio.Vibration = on;
+                if (on) GameAudio.Vibrate(60);
+            });
 
-        VolumeRow(box, font, "Musiqa", 570f, GameAudio.MusicVolume, v => GameAudio.MusicVolume = v);
-        Slider sfx = VolumeRow(box, font, "Ovoz effektlari", 330f, GameAudio.SfxVolume, v => GameAudio.SfxVolume = v);
-        // surgich qo'yib yuborilganda namuna ovozi
-        var release = sfx.gameObject.AddComponent<EventTrigger>();
-        var up = new EventTrigger.Entry { eventID = EventTriggerType.PointerUp };
-        up.callback.AddListener(_ => GameAudio.Play("click"));
-        release.triggers.Add(up);
+        Image line = UIKit.Box(w, "Chiziq", new Color(1f, 0.75f, 0.2f, 0.6f));
+        UIKit.Top(line.rectTransform, 0f, 815f, 860f, 3f);
+        UIKit.Icon(w, "star_on", 0f, 815f, 54f);
 
-        Text vibrationLabel = null;
-        Button vibration = MakeButton(box, font, "Titrash", Blue, new Vector2(0f, 130f), () =>
+        RectTransform google = SettingRow(w, "ic_google", "Google bilan ulash", 920f);
+        Button link = UIKit.TextButton(google, "btn_blue", L.T("Ulash"), 38, OnGoogle);
+        UIKit.Top((RectTransform)link.transform, 270f, 70f, 330f, 100f);
+
+        Button copy = UIKit.TextButton(w, "btn_dark", L.T("Kodni nusxalash"), 34, () =>
         {
-            GameAudio.Vibration = !GameAudio.Vibration;
-            vibrationLabel.text = VibrationText();
-            PaintVibration(vibrationLabel);
-            GameAudio.Click();
-            GameAudio.Vibrate(60);
-        });
-        vibrationLabel = vibration.GetComponentInChildren<Text>();
-        vibrationLabel.text = VibrationText();
-        PaintVibration(vibrationLabel);
-
-        Text status = MakeText(box, font, "", 34, TextAnchor.MiddleCenter, new Vector2(0f, -610f), 800f);
-        status.color = Gold;
-
-        Button copy = MakeButton(box, font, "Kodni nusxalash", Blue, new Vector2(-185f, -190f), () =>
-        {
-            GameAudio.Click();
             GUIUtility.systemCopyBuffer = PlayerProfile.RecoveryCode;
-            status.text = "Nusxalandi. Kodni hech kimga bermang!";
+            settingsNote.text = L.T("Nusxalandi. Kodni hech kimga bermang!");
         });
+        UIKit.Top((RectTransform)copy.transform, -235f, 1066f, 450f, 100f);
+        Button restore = UIKit.TextButton(w, "btn_dark", L.T("Koddan tiklash"), 34, OnRestore);
+        UIKit.Top((RectTransform)restore.transform, 235f, 1066f, 450f, 100f);
+        Button delete = UIKit.TextButton(w, "btn_red", L.T("Hisobni o'chirish"), 34, OnDeleteAccount);
+        UIKit.Top((RectTransform)delete.transform, 0f, 1182f, 520f, 96f);
 
-        // hisob almashadi, shuning uchun ikki marta bosish kerak
-        float confirmUntil = 0f;
-        Button restore = MakeButton(box, font, "Koddan tiklash", Gray, new Vector2(185f, -190f), async () =>
-        {
-            GameAudio.Click();
-            if (Time.unscaledTime > confirmUntil)
-            {
-                confirmUntil = Time.unscaledTime + 5f;
-                status.text = "Kodni nusxalab, yana bir marta bosing";
-                return;
-            }
-            confirmUntil = 0f;
-            status.text = "Tekshirilmoqda...";
-            string error = await PlayerProfile.Restore(GUIUtility.systemCopyBuffer);
-            if (status != null) status.text = error ?? "Tiklandi. O'yinni qayta oching";
-        });
+        settingsNote = UIKit.Fit(UIKit.Label(w, "", 34));
+        settingsNote.color = UIKit.Gold;
+        UIKit.Top(settingsNote.rectTransform, 0f, 1284f, 920f, 90f);
 
-        Narrow(copy);
-        Narrow(restore);
-
-        float switchUntil = 0f;
-        bool busy = false;
-        MakeButton(box, font, "Google bilan kirish", Blue, new Vector2(0f, -340f), async () =>
-        {
-            GameAudio.Click();
-            if (busy) return;
-            busy = true;
-            bool switching = Time.unscaledTime < switchUntil;
-            switchUntil = 0f;
-            status.text = "Kutilmoqda...";
-            string error = switching
-                ? await PlayerProfile.SwitchToGoogle()
-                : await PlayerProfile.SignInWithGoogle();
-            busy = false;
-            if (status == null) return;
-            if (error == PlayerProfile.GoogleHasOtherAccount)
-            {
-                switchUntil = Time.unscaledTime + 30f;
-                status.text = "Google'da boshqa hisob bor. O'tish uchun yana bosing";
-                return;
-            }
-            status.text = error ?? "Google ulandi. O'yinni qayta oching";
-        });
-
-        float deleteUntil = 0f;
-        MakeButton(box, font, "Hisobni o'chirish", Gray, new Vector2(0f, -490f), async () =>
-        {
-            GameAudio.Click();
-            if (busy) return;
-            if (Time.unscaledTime > deleteUntil)
-            {
-                deleteUntil = Time.unscaledTime + 5f;
-                status.text = "Hammasi o'chadi! Tasdiqlash uchun yana bosing";
-                return;
-            }
-            deleteUntil = 0f;
-            busy = true;
-            status.text = "O'chirilmoqda...";
-            string error = await PlayerProfile.DeleteAccount();
-            busy = false;
-            if (status != null) status.text = error ?? "Hisob o'chirildi. O'yinni qayta oching";
-        });
-
-        MakeButton(box, font, "Yopish", Gray, new Vector2(0f, -730f), () =>
-        {
-            GameAudio.Click();
-            PlayerPrefs.Save();
-            root.SetActive(false);
-        });
-
-        root.SetActive(false);
-        return root;
+        Button save = UIKit.TextButton(w, "btn_gold", L.T("Saqlash"), 52, CloseSettings);
+        UIKit.Top((RectTransform)save.transform, 0f, 1406f, 560f, 130f);
     }
 
-    // yonma-yon turadigan yarim enli tugma
-    private static void Narrow(Button button)
+    private RectTransform SettingRow(RectTransform window, string icon, string label, float y)
     {
-        ((RectTransform)button.transform).sizeDelta = new Vector2(350f, 130f);
-        Text label = button.GetComponentInChildren<Text>();
-        label.fontSize = 36;
-        label.rectTransform.sizeDelta = new Vector2(340f, 80f);
+        Image row = UIKit.Panel(window, "row");
+        UIKit.Top(row.rectTransform, 0f, y, 930f, 140f);
+        if (icon != null) UIKit.Icon(row.transform, icon, -390f, 70f, 84f);
+        Text text = UIKit.Fit(UIKit.Label(row.transform, L.T(label), 40, TextAnchor.MiddleLeft));
+        UIKit.Top(text.rectTransform, -110f, 70f, 420f, 80f);
+        return row.rectTransform;
     }
 
-    private static string VibrationText()
+    private void Toggle(RectTransform row, System.Func<bool> get, System.Action<bool> set)
     {
-        return GameAudio.Vibration ? "Titrash: yoqilgan" : "Titrash: o'chirilgan";
-    }
-
-    private static void PaintVibration(Text label)
-    {
-        label.transform.parent.GetComponent<Image>().color = GameAudio.Vibration ? Blue : Gray;
-    }
-
-    // Nomi, foizi va surgich
-    private static Slider VolumeRow(
-        RectTransform box, Font font, string title, float y, float value, UnityEngine.Events.UnityAction<float> changed)
-    {
-        MakeText(box, font, title, 46, TextAnchor.MiddleLeft, new Vector2(0f, y + 60f), 720f);
-        Text percent = MakeText(box, font, "", 46, TextAnchor.MiddleRight, new Vector2(0f, y + 60f), 720f);
-        percent.color = Gold;
-
-        // ko'rinmas keng maydon: barmoq bilan ushlash oson bo'lsin
-        Image area = MakeImage(box, title + " surgichi", Color.clear);
-        area.raycastTarget = true;
-        Put(area.rectTransform, new Vector2(0f, y - 30f), new Vector2(720f, 100f));
-
-        Image back = MakeImage(area.rectTransform, "Fon", new Color(0f, 0f, 0f, 0.55f));
-        Fill(back.rectTransform, new Vector2(0f, 0.38f), new Vector2(1f, 0.62f));
-
-        Image fill = MakeImage(area.rectTransform, "To'lgan", Blue);
-        Fill(fill.rectTransform, new Vector2(0f, 0.38f), new Vector2(1f, 0.62f));
-
-        var track = new GameObject("Yo'lak", typeof(RectTransform)).GetComponent<RectTransform>();
-        track.SetParent(area.rectTransform, false);
-        Fill(track, Vector2.zero, Vector2.one);
-
-        Image handle = MakeImage(track, "Dastak", Color.white);
-        handle.sprite = Circle();
-        handle.raycastTarget = true;
-
-        Slider slider = area.gameObject.AddComponent<Slider>();
-        slider.fillRect = fill.rectTransform;
-        slider.handleRect = handle.rectTransform;
-        slider.targetGraphic = handle;
-        // Slider balandlikni yo'lakka cho'zadi, shuning uchun faqat eni beriladi
-        handle.rectTransform.sizeDelta = new Vector2(100f, 0f);
-        handle.preserveAspect = true;
-        slider.SetValueWithoutNotify(value);
-        percent.text = Mathf.RoundToInt(value * 100f) + "%";
-        slider.onValueChanged.AddListener(v =>
+        Button button = null;
+        Image knob = null;
+        System.Action paint = () =>
         {
-            percent.text = Mathf.RoundToInt(v * 100f) + "%";
-            changed(v);
+            bool on = get();
+            UIKit.Skin(button, on ? "btn_green" : "btn_dark");
+            Text text = UIKit.TextOf(button);
+            text.text = on ? "ON" : "OFF";
+            UIKit.Stretch(text.rectTransform, on ? 16f : 90f, 8f, on ? 90f : 16f, 8f);
+            UIKit.Place(knob.rectTransform, new Vector2(on ? 1f : 0f, 0.5f), on ? -50f : 50f, 0f, 74f, 74f);
+        };
+
+        button = UIKit.TextButton(row, "btn_green", "ON", 40, () =>
+        {
+            set(!get());
+            paint();
         });
-        return slider;
+        UIKit.Top((RectTransform)button.transform, 320f, 70f, 230f, 94f);
+        knob = UIKit.Box(button.transform, "Dastak", new Color(0.92f, 0.93f, 0.96f, 1f));
+        knob.sprite = Circle();
+        paint();
     }
 
     private static Sprite circle;
@@ -208,12 +108,10 @@ public static class SettingsPanel
         var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
         texture.wrapMode = TextureWrapMode.Clamp;
         for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
         {
-            for (int x = 0; x < size; x++)
-            {
-                float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(size / 2f, size / 2f));
-                texture.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(size / 2f - d)));
-            }
+            float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(size / 2f, size / 2f));
+            texture.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(size / 2f - d)));
         }
 
         texture.Apply();
@@ -221,60 +119,86 @@ public static class SettingsPanel
         return circle;
     }
 
-    private static Image MakeImage(RectTransform parent, string name, Color color)
+    private void ShowSettings()
     {
-        var go = new GameObject(name, typeof(RectTransform));
-        go.transform.SetParent(parent, false);
-        Image image = go.AddComponent<Image>();
-        image.color = color;
-        image.raycastTarget = false;
-        return image;
+        Open(settings);
+        settingsNote.text = string.Empty;
+        restoreUntil = switchUntil = deleteUntil = 0f;
     }
 
-    private static Text MakeText(
-        RectTransform parent, Font font, string value, int size, TextAnchor anchor, Vector2 position, float width)
+    private void CloseSettings()
     {
-        var go = new GameObject("Yozuv", typeof(RectTransform));
-        go.transform.SetParent(parent, false);
-        Text text = go.AddComponent<Text>();
-        text.font = font;
-        text.fontSize = size;
-        text.fontStyle = FontStyle.Bold;
-        text.alignment = anchor;
-        text.color = Color.white;
-        text.text = value;
-        text.raycastTarget = false;
-        text.horizontalOverflow = HorizontalWrapMode.Overflow;
-        text.verticalOverflow = VerticalWrapMode.Overflow;
-        Put(text.rectTransform, position, new Vector2(width, 80f));
-        return text;
+        PlayerPrefs.Save();
+        ShowMenu();
     }
 
-    private static Button MakeButton(
-        RectTransform parent, Font font, string label, Color color, Vector2 position,
-        UnityEngine.Events.UnityAction onClick)
+    // til o'zgarganda butun interfeys qaytadan quriladi
+    private void NextLanguage()
     {
-        Image image = MakeImage(parent, label + " tugmasi", color);
-        image.raycastTarget = true;
-        Put(image.rectTransform, position, new Vector2(720f, 130f));
-        Button button = image.gameObject.AddComponent<Button>();
-        button.targetGraphic = image;
-        button.onClick.AddListener(onClick);
-        MakeText(image.rectTransform, font, label, 48, TextAnchor.MiddleCenter, Vector2.zero, 700f);
-        return button;
+        L.Language = (L.Language + 1) % 3;
+        GameObject old = canvasObject;
+        old.SetActive(false);
+        Destroy(old);
+        BuildCanvas();
+        ShowSettings();
     }
 
-    private static void Put(RectTransform rect, Vector2 position, Vector2 size)
+    private async void OnGoogle()
     {
-        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.anchoredPosition = position;
-        rect.sizeDelta = size;
+        if (accountBusy) return;
+        accountBusy = true;
+        bool switching = Time.unscaledTime < switchUntil;
+        switchUntil = 0f;
+        settingsNote.text = L.T("Kutilmoqda...");
+        string error = switching ? await PlayerProfile.SwitchToGoogle() : await PlayerProfile.SignInWithGoogle();
+        if (this == null) return;
+
+        accountBusy = false;
+        if (error == PlayerProfile.GoogleHasOtherAccount)
+        {
+            switchUntil = Time.unscaledTime + 30f;
+            settingsNote.text = L.T("Google'da boshqa hisob bor. O'tish uchun yana bosing");
+            return;
+        }
+        settingsNote.text = L.T(error ?? "Google ulandi. O'yinni qayta oching");
     }
 
-    private static void Fill(RectTransform rect, Vector2 min, Vector2 max)
+    // hisob almashadi, shuning uchun ikki marta bosish kerak
+    private async void OnRestore()
     {
-        rect.anchorMin = min;
-        rect.anchorMax = max;
-        rect.offsetMin = rect.offsetMax = Vector2.zero;
+        if (accountBusy) return;
+        if (Time.unscaledTime > restoreUntil)
+        {
+            restoreUntil = Time.unscaledTime + 5f;
+            settingsNote.text = L.T("Kodni nusxalab, yana bir marta bosing");
+            return;
+        }
+        restoreUntil = 0f;
+        accountBusy = true;
+        settingsNote.text = L.T("Tekshirilmoqda...");
+        string error = await PlayerProfile.Restore(GUIUtility.systemCopyBuffer);
+        if (this == null) return;
+
+        accountBusy = false;
+        settingsNote.text = L.T(error ?? "Tiklandi. O'yinni qayta oching");
+    }
+
+    private async void OnDeleteAccount()
+    {
+        if (accountBusy) return;
+        if (Time.unscaledTime > deleteUntil)
+        {
+            deleteUntil = Time.unscaledTime + 5f;
+            settingsNote.text = L.T("Hammasi o'chadi! Tasdiqlash uchun yana bosing");
+            return;
+        }
+        deleteUntil = 0f;
+        accountBusy = true;
+        settingsNote.text = L.T("O'chirilmoqda...");
+        string error = await PlayerProfile.DeleteAccount();
+        if (this == null) return;
+
+        accountBusy = false;
+        settingsNote.text = L.T(error ?? "Hisob o'chirildi. O'yinni qayta oching");
     }
 }
