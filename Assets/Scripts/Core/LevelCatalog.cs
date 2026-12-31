@@ -7,6 +7,7 @@ public class LevelInfo
     public int BotCount;        // botlar soni (1-3)
     public int TerritoryCount;  // hududlar soni
     public int Seed;            // xarita raqami (bir xil seed = bir xil xarita)
+    public float BotThinkSeconds;  // bot necha soniyada bir buyruq beradi (katta = oson)
 }
 
 // Barcha levellar ro'yxati (sof C#, Core papkasiga qo'yiladi)
@@ -37,6 +38,9 @@ public static class LevelCatalog
             level.BotCount = 3;
             level.TerritoryCount = 12;
         }
+
+        // 1-levelda 4.5 s (oson), 20-levelda 1.8 s (qiyin)
+        level.BotThinkSeconds = 4.5f - 2.7f * (number - 1) / (LevelCount - 1);
 
         // Xarita yoqmasa, shu sonni o'zgartirish mumkin
         level.Seed = 1000 + number * 37;

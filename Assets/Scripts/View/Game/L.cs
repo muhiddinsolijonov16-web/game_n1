@@ -157,6 +157,7 @@ namespace Game.View
             { "Kodni nusxalash", new[] { "Копировать код", "Copy code" } },
             { "Koddan tiklash", new[] { "Восстановить", "Restore" } },
             { "Hisobni o'chirish", new[] { "Удалить аккаунт", "Delete account" } },
+            { "Maxfiylik siyosati", new[] { "Конфиденциальность", "Privacy policy" } },
             { "Nusxalandi. Kodni hech kimga bermang!", new[] { "Скопировано. Никому не давайте код!", "Copied. Never share this code!" } },
             { "Kodni nusxalab, yana bir marta bosing", new[] { "Скопируйте код и нажмите ещё раз", "Copy the code, then tap again" } },
             { "Tekshirilmoqda...", new[] { "Проверка...", "Checking..." } },

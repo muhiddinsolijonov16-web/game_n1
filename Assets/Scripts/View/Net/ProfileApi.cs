@@ -105,6 +105,9 @@ namespace Game.View
                 BaseUrl(socketUrl) + "/me/exchange?id=" + offer + "&coins=" + coins + "&gems=" + gems, token);
         }
 
+        /// <summary>Serverdagi veb-sahifa manzili, masalan /privacy.</summary>
+        public static string PageUrl(string socketUrl, string path) => BaseUrl(socketUrl) + path;
+
         // ws://host:5000/ws -> http://host:5000
         private static string BaseUrl(string socketUrl)
         {

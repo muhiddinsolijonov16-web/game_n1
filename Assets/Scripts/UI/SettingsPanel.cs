@@ -53,7 +53,10 @@ public sealed partial class GameUI
         Button restore = UIKit.TextButton(w, "btn_dark", L.T("Koddan tiklash"), 34, OnRestore);
         UIKit.Top((RectTransform)restore.transform, 235f, 1066f, 450f, 100f);
         Button delete = UIKit.TextButton(w, "btn_red", L.T("Hisobni o'chirish"), 34, OnDeleteAccount);
-        UIKit.Top((RectTransform)delete.transform, 0f, 1182f, 520f, 96f);
+        UIKit.Top((RectTransform)delete.transform, 235f, 1182f, 450f, 96f);
+        Button privacy = UIKit.TextButton(w, "btn_dark", L.T("Maxfiylik siyosati"), 34,
+            () => Application.OpenURL(ProfileApi.PageUrl(GameSession.ServerUrl, "/privacy")));
+        UIKit.Top((RectTransform)privacy.transform, -235f, 1182f, 450f, 96f);
 
         settingsNote = UIKit.Fit(UIKit.Label(w, "", 34));
         settingsNote.color = UIKit.Gold;

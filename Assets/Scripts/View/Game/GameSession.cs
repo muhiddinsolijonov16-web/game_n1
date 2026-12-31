@@ -49,10 +49,6 @@ namespace Game.View
         [Tooltip("Odam o'ynaydigan o'yinchi raqami (qolganlari bot).")]
         [SerializeField] private int humanPlayerId = 0;
 
-        [Header("Bot")]
-        [Tooltip("Bot necha soniyada bir buyruq beradi. Kichik bo'lsa bot kuchliroq.")]
-        [SerializeField] private float botThinkSeconds = 2f;
-
         [Header("Boshqaruv")]
         [Tooltip("Sudrashni boshlash uchun qal'aga qancha yaqin bosish kerak (xarita birligida).")]
         [SerializeField] private float pickRadius = 1.6f;
@@ -541,7 +537,7 @@ namespace Game.View
             weapons = new WeaponLayer();
             WeaponDragging = false;
             Armed = null;
-            bot = new BotController(simulation, config, Mathf.Max(0.1f, botThinkSeconds));
+            bot = new BotController(simulation, config, LevelCatalog.Get(level).BotThinkSeconds);
 
             soldierLayer = new SoldierLayer(
                 transform, soldierSize, pathCurvature, soldierSortingOrder,

@@ -187,3 +187,4 @@ QAL'ALAR	KALELER	CASTILLOS	CASTELOS	CHÂTEAUX	BURGEN	KASTEL	CASTELLI
 Sotib olish	Satın al	Comprar	Comprar	Acheter	Kaufen	Beli	Compra
 Do'konga o'tish	Mağazaya git	Ir a la tienda	Ir à loja	Aller à la boutique	Zum Shop	Ke toko	Vai al negozio
 Qal'a sig'imi	Kale kapasitesi	Capacidad del castillo	Capacidade do castelo	Capacité du château	Burgkapazität	Kapasitas kastel	Capienza castello
+Maxfiylik siyosati	Gizlilik politikası	Privacidad	Privacidade	Confidentialité	Datenschutz	Privasi	Privacy

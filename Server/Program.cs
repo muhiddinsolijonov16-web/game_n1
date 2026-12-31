@@ -129,17 +129,9 @@ app.MapPost("/me/delete", async (HttpRequest request) =>
     return Results.Ok();
 });
 
-// Play Store talabi: hisobni o'yinsiz ham o'chirishni so'rash mumkin bo'lgan sahifa
-app.MapGet("/delete-account", () =>
-{
-    string email = Environment.GetEnvironmentVariable("CONTACT_EMAIL") ?? "(email sozlanmagan)";
-    return Results.Text(
-        "Ordenix (Uznovagames): hisobni o'chirish\n\n" +
-        "O'yin ichida: Sozlamalar > Hisobni o'chirish.\n" +
-        "O'yin o'rnatilmagan bo'lsa, " + email + " manziliga o'yindagi ismingiz va ID raqamingizni yuboring.\n\n" +
-        "Profil, tanga, olmos, reyting, do'stlar va o'yinlar tarixi butunlay o'chiriladi.\n",
-        "text/plain; charset=utf-8");
-});
+// Play Store talabi: maxfiylik siyosati va hisobni o'chirish sahifalari (Pages.cs)
+app.MapGet("/privacy", Pages.Privacy);
+app.MapGet("/delete-account", Pages.DeleteAccount);
 
 app.MapGet("/leaderboard", async (HttpRequest request) =>
 {
