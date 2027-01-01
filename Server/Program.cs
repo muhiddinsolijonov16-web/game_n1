@@ -55,6 +55,12 @@ var lobby = new Lobby(app.Logger, db);
 var google = new GoogleToken(Environment.GetEnvironmentVariable("GOOGLE_CLIENT_ID")
     ?? "369980863099-0fbfodp5buetbaruq4da6jak77i3j0v2.apps.googleusercontent.com");
 
+// Google Play xaridlarini tekshirish: kalit fayli yo'li muhit o'zgaruvchisida (kod va GitHub'da turmaydi)
+PlayStore playStore = null;
+string playKey = Environment.GetEnvironmentVariable("GOOGLE_PLAY_KEY");
+if (string.IsNullOrWhiteSpace(playKey)) app.Logger.LogWarning("GOOGLE_PLAY_KEY berilmagan: olmos sotuvi o'chiq");
+else playStore = new PlayStore(File.ReadAllText(playKey), "com.uznovagames.ordenix", app.Logger);
+
 // hisobni topadi yoki yaratadi; bitta IP dan juda ko'p yangi hisob ochib bo'lmaydi (null)
 async Task<ProfileState> Account(HttpContext context, string token)
 {
@@ -204,6 +210,29 @@ app.MapPost("/me/exchange", async (HttpRequest request) =>
     var profile = await Account(request.HttpContext, token);
     if (profile is null) return Results.StatusCode(429);
     if (!await db.Exchange(profile.Id, offer, coins, gems)) return Results.Conflict();
+    return ProfileText(await db.GetOrCreate(token));
+});
+
+// pulga olingan olmos: xarid Google'dan tekshirilmaguncha hech narsa berilmaydi
+app.MapPost("/me/purchase", async (HttpRequest request) =>
+{
+    if (db is null || playStore is null) return Results.StatusCode(503);
+    string token = TokenOf(request);
+    if (token is null) return Results.Unauthorized();
+    string product = request.Query["product"].ToString();
+    int pack = Array.IndexOf(Economy.GemProducts, product);
+    string purchase = request.Headers["X-Purchase-Token"].ToString();
+    if (pack < 0 || purchase.Length is 0 or > 2000) return Results.BadRequest();
+
+    var profile = await Account(request.HttpContext, token);
+    if (profile is null) return Results.StatusCode(429);
+
+    var (state, orderId) = await playStore.Check(product, purchase);
+    if (state == PlayStore.State.Unavailable) return Results.StatusCode(503);
+    if (state == PlayStore.State.Pending) return Results.StatusCode(202);
+    if (state == PlayStore.State.Invalid) return Results.Conflict();
+
+    await db.AddPurchase(profile.Id, purchase, product, Economy.GemPackSizes[pack], orderId);
     return ProfileText(await db.GetOrCreate(token));
 });
 

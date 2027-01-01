@@ -105,6 +105,16 @@ namespace Game.View
                 BaseUrl(socketUrl) + "/me/exchange?id=" + offer + "&coins=" + coins + "&gems=" + gems, token);
         }
 
+        /// <summary>
+        /// Google Play xaridini serverga tekshirtiradi. 200 = olmos hisobda, 202 = to'lov kutilmoqda,
+        /// 409 = xarid haqiqiy emas, 0/503 = hozir tekshirib bo'lmadi.
+        /// </summary>
+        public static Task<ProfileReply> BuyGems(string socketUrl, string token, string product, string purchaseToken)
+        {
+            return Send(HttpMethod.Post, BaseUrl(socketUrl) + "/me/purchase?product=" + Uri.EscapeDataString(product),
+                token, null, purchaseToken);
+        }
+
         /// <summary>Serverdagi veb-sahifa manzili, masalan /privacy.</summary>
         public static string PageUrl(string socketUrl, string path) => BaseUrl(socketUrl) + path;
 
@@ -115,7 +125,8 @@ namespace Game.View
             return (uri.Scheme == "wss" ? "https://" : "http://") + uri.Authority;
         }
 
-        private static async Task<ProfileReply> Send(HttpMethod method, string url, string token, string googleToken = null)
+        private static async Task<ProfileReply> Send(HttpMethod method, string url, string token,
+            string googleToken = null, string purchaseToken = null)
         {
             try
             {
@@ -123,6 +134,7 @@ namespace Game.View
                 {
                     request.Headers.Add("X-Token", token);
                     if (googleToken != null) request.Headers.Add("X-Google-Token", googleToken);
+                    if (purchaseToken != null) request.Headers.Add("X-Purchase-Token", purchaseToken);
                     using (HttpResponseMessage response = await Http.SendAsync(request))
                     {
                         var reply = new ProfileReply { Status = (int)response.StatusCode };

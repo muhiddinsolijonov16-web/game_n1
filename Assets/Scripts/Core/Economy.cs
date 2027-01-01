@@ -23,6 +23,12 @@ namespace Game.Core
 
         public const int OnlineWinReward = 20;
 
+        // ------------------------------------------------ olmos paketlari (pulga)
+        // Play Console'dagi mahsulot ID'lari shu yozuvlar bilan AYNAN bir xil bo'lishi kerak
+        public static readonly string[] GemProducts =
+            { "gems_100", "gems_550", "gems_1200", "gems_2500", "gems_6500", "gems_12000" };
+        public static readonly int[] GemPackSizes = { 100, 550, 1200, 2500, 6500, 12000 };
+
         // ------------------------------------------------ kunlik vazifalar
         public const int QuestPlay = 0, QuestMinutes = 1, QuestWin = 2, QuestOnline = 3, QuestChest = 4;
         public const int QuestCount = 4;

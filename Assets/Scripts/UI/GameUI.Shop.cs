@@ -11,8 +11,7 @@ public sealed partial class GameUI
     private readonly Button[] shopTabs = new Button[2];
     private readonly GameObject[] shopPages = new GameObject[2];
 
-    private static readonly int[] PackGems = { 100, 550, 1200, 2500, 6500, 12000 };
-    private static readonly string[] PackPrices = { "$0.99", "$4.99", "$9.99", "$19.99", "$49.99", "$99.99" };
+    private readonly Button[] packButtons = new Button[Economy.GemPackSizes.Length];
 
     private void BuildShop()
     {
@@ -37,17 +36,24 @@ public sealed partial class GameUI
         shopNote.color = UIKit.Gold;
         UIKit.Top(shopNote.rectTransform, 0f, 1590f, 920f, 60f);
         ShowShopTab(0);
+
+        // til almashganda interfeys qayta quriladi: ikki marta obuna bo'lmaslik uchun avval uzamiz
+        GemStore.Changed -= RefreshGems;
+        GemStore.Changed += RefreshGems;
+        GemStore.Init();
+        RefreshGems();
     }
 
-    // Olmos sotuvi Google Play Billing ulangandan keyin ochiladi: hozircha "Tez orada"
+    // Olmos paketlari: narx Google Play'dan olinadi (har davlatda o'z valyutasida)
     private void BuildGemPage(RectTransform page)
     {
-        for (int i = 0; i < PackGems.Length; i++)
+        for (int i = 0; i < Economy.GemPackSizes.Length; i++)
         {
+            int pack = i;
             Image card = UIKit.Panel(page, "row");
             UIKit.Top(card.rectTransform, i % 2 == 0 ? -236f : 236f, 440f + (i / 2) * 312f, 458f, 300f);
 
-            Text amount = UIKit.Label(card.transform, Number(PackGems[i]), 46);
+            Text amount = UIKit.Label(card.transform, Number(Economy.GemPackSizes[i]), 46);
             amount.color = new Color(0.55f, 0.90f, 1f, 1f);
             UIKit.Top(amount.rectTransform, 0f, 40f, 400f, 56f);
 
@@ -56,13 +62,30 @@ public sealed partial class GameUI
             art.preserveAspect = true;
             UIKit.Top(art.rectTransform, 0f, 134f, 260f, 130f);
 
-            Button buy = UIKit.TextButton(card.transform, "btn_gold",
-                PackPrices[i] + "  •  " + L.T("Tez orada"), 36,
-                () => shopNote.text = L.T("Olmos sotuvi tez orada ochiladi"));
-            UIKit.Top((RectTransform)buy.transform, 0f, 244f, 390f, 86f);
+            packButtons[i] = UIKit.TextButton(card.transform, "btn_gold", "...", 36, () => OnBuyGems(pack));
+            UIKit.Top((RectTransform)packButtons[i].transform, 0f, 244f, 390f, 86f);
         }
 
         ExchangeRow(page, 0, 1420f, "Tangani olmosga almashtiring");
+    }
+
+    private void OnBuyGems(int pack)
+    {
+        GemStore.Buy(pack);
+        shopNote.text = L.T(GemStore.Message);
+    }
+
+    // do'kon holati o'zgarganda: narxlar, xabar va yuqoridagi balans yangilanadi
+    private void RefreshGems()
+    {
+        if (this == null || shopNote == null) return;
+        for (int i = 0; i < packButtons.Length; i++)
+        {
+            string price = GemStore.PriceOf(i);
+            UIKit.TextOf(packButtons[i]).text = price ?? "...";
+        }
+        if (shop.activeSelf) shopNote.text = L.T(GemStore.Message);
+        RefreshTopBar();
     }
 
     private void BuildCoinPage(RectTransform page)
@@ -96,6 +119,7 @@ public sealed partial class GameUI
     {
         Open(shop);
         shopNote.text = string.Empty;
+        GemStore.Retry(); // tasdiqlanmay qolgan xarid bo'lsa, qayta urinadi
         SyncEconomy();
     }
 

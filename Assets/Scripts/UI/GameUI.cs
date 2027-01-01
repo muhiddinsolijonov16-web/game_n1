@@ -248,6 +248,7 @@ public sealed partial class GameUI : MonoBehaviour
 
     private void RefreshTopBar()
     {
+        if (topName == null) return; // interfeys qurilayotganda panel hali yo'q
         PlayerStats.LevelInfo(out int level, out int current, out int need);
         topName.text = PlayerProfile.DisplayName;
         topLevel.text = level.ToString();

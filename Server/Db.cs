@@ -50,7 +50,15 @@ public sealed class Db(string connectionString)
             alter table players add column if not exists google_sub text;
             alter table players add column if not exists quest_day integer not null default 0;
             alter table players add column if not exists quest_mask integer not null default 0;
-            create unique index if not exists players_google on players (google_sub)
+            create unique index if not exists players_google on players (google_sub);
+            create table if not exists purchases (
+                token_hash bytea primary key,
+                player_id  bigint not null,
+                product    text not null,
+                gems       integer not null,
+                order_id   text not null,
+                created_at timestamptz not null default now()
+            )
             """);
         await command.ExecuteNonQueryAsync();
     }
@@ -162,6 +170,8 @@ public sealed class Db(string connectionString)
         {
             "delete from friends where from_id = $1 or to_id = $1",
             "delete from matches where first_id = $1 or second_id = $1",
+            // xarid yozuvi hisobdan uzilib saqlanadi: o'sha xarid ikkinchi marta ishlatilmasin
+            "update purchases set player_id = 0 where player_id = $1",
             "delete from players where id = $1"
         })
         {
@@ -253,6 +263,29 @@ public sealed class Db(string connectionString)
         command.Parameters.AddWithValue(coins);
         command.Parameters.AddWithValue(gems);
         return await command.ExecuteNonQueryAsync() == 1;
+    }
+
+    /// <summary>
+    /// Pulga olingan olmosni qo'shadi. Bitta xarid kaliti faqat bir marta ishlaydi:
+    /// yozuv va olmos bitta so'rovda, takrorlansa hech narsa qo'shilmaydi.
+    /// </summary>
+    public async Task AddPurchase(long id, string purchaseToken, string product, int gems, string orderId)
+    {
+        await using var command = _source.CreateCommand("""
+            with added as (
+                insert into purchases (token_hash, player_id, product, gems, order_id)
+                values ($1, $2, $3, $4, $5)
+                on conflict (token_hash) do nothing
+                returning gems
+            )
+            update players set gems = players.gems + added.gems from added where players.id = $2
+            """);
+        command.Parameters.AddWithValue(SHA256.HashData(Encoding.UTF8.GetBytes(purchaseToken)));
+        command.Parameters.AddWithValue(id);
+        command.Parameters.AddWithValue(product);
+        command.Parameters.AddWithValue(gems);
+        command.Parameters.AddWithValue(orderId);
+        await command.ExecuteNonQueryAsync();
     }
 
     // ustun nomlari faqat shu ro'yxatdan olinadi (mijoz matni SQL'ga qo'shilmaydi)

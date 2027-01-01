@@ -158,6 +158,21 @@ public static class PlayerProfile
         finally { Gate.Release(); }
     }
 
+    /// <summary>Pulga olingan olmosni server tekshirib hisobga qo'shadi. HTTP holat kodini qaytaradi.</summary>
+    public static async Task<int> RedeemPurchase(string product, string purchaseToken)
+    {
+        await Gate.WaitAsync();
+        try
+        {
+            ProfileReply reply = await ProfileApi.BuyGems(
+                GameSession.ServerUrl, GameSession.Token, product, purchaseToken);
+            Store(reply.State);
+            // 200 bo'lib, javob buzuq kelsa: tasdiqlamaymiz, keyin qayta so'raymiz
+            return reply.Status == 200 && reply.State == null ? 0 : reply.Status;
+        }
+        finally { Gate.Release(); }
+    }
+
     // Navbatdagi mukofotlarni yuboradi va profilni oladi. false = serverga ulanib bo'lmadi
     public static async Task<bool> Sync()
     {
@@ -225,7 +240,7 @@ public static class PlayerProfile
                 return null;
             }
             if (reply.Status != 409) return "Xarid amalga oshmadi";
-            return skin == MilitarySkin ? "Olmos yetarli emas. Olmos sotuvi tez orada" : "Tanga yetarli emas";
+            return skin == MilitarySkin ? "Olmos yetarli emas" : "Tanga yetarli emas";
         }
         finally { Gate.Release(); }
     }

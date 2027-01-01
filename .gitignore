@@ -22,3 +22,7 @@ Server.TestClient/obj/
 *.apk
 *.aab
 *.keystore
+
+# maxfiy kalitlar
+*play-key*.json
+*service-account*.json
