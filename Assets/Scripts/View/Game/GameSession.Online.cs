@@ -16,7 +16,7 @@ namespace Game.View
         public const string ServerUrl = "ws://localhost:5000/ws";
 #else
         // CHIQARISHDAN OLDIN o'z domeningizni yozing. Faqat wss (shifrlangan) bo'lsin
-        public const string ServerUrl = "wss://sizning-domeningiz.uz/ws";
+        public const string ServerUrl = "wss://ordenix.online/ws";
 #endif
         private const float SilenceLimit = 4f;   // shuncha soniya holat kelmasa, aloqa uzilgan
         private const float ReconnectLimit = 14f; // server 15 soniya kutadi
