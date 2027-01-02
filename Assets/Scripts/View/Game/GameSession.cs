@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Game.Core;
 using Game.Core.Net;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace Game.View
 {
@@ -185,7 +186,9 @@ namespace Game.View
             reason = string.Empty;
             if (simulation == null || simulation.IsOver || Paused) return false;
 
-            Vector2 world = worldCamera.ScreenToWorldPoint(new Vector3(screen.x, screen.y, -worldCamera.transform.position.z));
+            // kamera qiya: nur yer tekisligi (z = 0) bilan kesishtiriladi
+            Ray ray = worldCamera.ScreenPointToRay(screen);
+            Vector2 world = ray.GetPoint(-ray.origin.z / ray.direction.z);
             float best = dropRadius;
             for (int i = 0; i < anchors.Length; i++)
             {
@@ -389,6 +392,7 @@ namespace Game.View
                 }
             }
 
+            HandleZoom();
             SyncTerritories(dt);
             arrivalSound.Update(simulation);
 
@@ -430,6 +434,49 @@ namespace Game.View
         {
             CloseClient();
             DisposeLayers();
+        }
+
+        // ------------------------------------------------------------ kattalashtirish
+
+        private bool gesture; // ikki barmoq ishlatildi: hamma barmoq ko'tarilmaguncha askar yuborilmaydi
+        private int gestureEndFrame = -1;
+
+        // ikki barmoq: kattalashtirish va surish; kattalashtirilganda bitta barmoq bilan bo'sh joydan surish
+        private void HandleZoom()
+        {
+            if (cameraFitter == null) return;
+            if (simulation.IsOver) { cameraFitter.ResetZoom(); return; }
+            if (Input.touchCount == 0 && gesture)
+            {
+                gesture = false;
+                gestureEndFrame = Time.frameCount;
+            }
+            if (Paused || WeaponDragging) return;
+
+            if (Input.touchCount >= 2)
+            {
+                gesture = true;
+                if (dragController != null) dragController.Cancel();
+
+                Touch a = Input.GetTouch(0), b = Input.GetTouch(1);
+                Vector2 oldA = a.position - a.deltaPosition, oldB = b.position - b.deltaPosition;
+                float oldGap = Vector2.Distance(oldA, oldB);
+                float factor = oldGap > 1f ? Vector2.Distance(a.position, b.position) / oldGap : 1f;
+                cameraFitter.ZoomAndPan((oldA + oldB) * 0.5f, (a.position + b.position) * 0.5f, factor);
+            }
+            else if (Input.touchCount == 1 && !gesture && cameraFitter.IsZoomed
+                && (dragController == null || !dragController.IsDragging))
+            {
+                Touch t = Input.GetTouch(0);
+                bool onUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject(t.fingerId);
+                if (t.phase == TouchPhase.Moved && !onUi)
+                    cameraFitter.ZoomAndPan(t.position - t.deltaPosition, t.position, 1f);
+            }
+            else if (Input.mouseScrollDelta.y != 0f) // kompyuterda sinash uchun
+            {
+                Vector2 mouse = Input.mousePosition;
+                cameraFitter.ZoomAndPan(mouse, mouse, Input.mouseScrollDelta.y > 0f ? 1.1f : 1f / 1.1f);
+            }
         }
 
         // ------------------------------------------------------------ o'yinni boshlash
@@ -499,6 +546,7 @@ namespace Game.View
             if (cameraFitter != null)
             {
                 cameraFitter.SetMapSize((float)map.Width, (float)map.Height);
+                cameraFitter.ResetZoom();
             }
 
             int count = state.Territories.Count;
@@ -795,7 +843,8 @@ namespace Game.View
                 }
             }
 
-            if (dragController != null && !simulation.IsOver && !Paused && !WeaponDragging)
+            if (dragController != null && !simulation.IsOver && !Paused && !WeaponDragging
+                && !gesture && Input.touchCount < 2 && Time.frameCount != gestureEndFrame)
             {
                 dragController.Handle(Event.current);
             }

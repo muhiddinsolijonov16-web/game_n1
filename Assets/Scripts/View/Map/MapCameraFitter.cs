@@ -21,7 +21,14 @@ namespace Game.View
         [SerializeField] private float paddingBottom = 2.0f;
         [SerializeField] private float paddingSide = 0.3f;
 
+        [Header("Kattalashtirish")]
+        [SerializeField] private float maxZoom = 2.5f;
+
         private Camera cam;
+        private Vector3 basePosition;  // butun xarita ko'rinadigan joy
+        private float baseDistance;
+        private float zoom = 1f;
+        private Vector3 pan;
         private float lastAspect = -1f;
 
         private void Awake()
@@ -117,8 +124,52 @@ namespace Game.View
                 distance *= Mathf.Max(max.x - min.x, (max.y - min.y) / (high - low));
             }
 
-            transform.position = target - transform.forward * distance;
+            basePosition = target - transform.forward * distance;
+            baseDistance = distance;
             lastAspect = cam.aspect;
+            ResetZoom();
+        }
+
+        public bool IsZoomed { get { return zoom > 1.001f; } }
+
+        public void ResetZoom()
+        {
+            zoom = 1f;
+            pan = Vector3.zero;
+            if (baseDistance > 0f) transform.position = basePosition;
+        }
+
+        /// <summary>
+        /// Ekrandagi 'from' nuqtasi ostidagi yer 'to' nuqtasiga kelguncha suradi va 'factor' marta kattalashtiradi.
+        /// </summary>
+        public void ZoomAndPan(Vector2 from, Vector2 to, float factor)
+        {
+            if (cam == null || baseDistance <= 0f) return;
+
+            Vector3 before = GroundPoint(from);
+            zoom = Mathf.Clamp(zoom * factor, 1f, Mathf.Max(1f, maxZoom));
+            Apply();
+            pan += before - GroundPoint(to);
+
+            // xaritadan chiqib ketmasin: zoom 1 bo'lsa, surilmaydi
+            float k = 1f - 1f / zoom;
+            float limitX = (mapWidth * 0.5f + paddingSide) * k;
+            float limitY = (mapHeight * 0.5f + paddingSide) * k;
+            pan.x = Mathf.Clamp(pan.x, -limitX, limitX);
+            pan.y = Mathf.Clamp(pan.y, -limitY, limitY);
+            pan.z = 0f;
+            Apply();
+        }
+
+        private void Apply()
+        {
+            transform.position = basePosition + transform.forward * (baseDistance * (1f - 1f / zoom)) + pan;
+        }
+
+        private Vector3 GroundPoint(Vector2 screen)
+        {
+            Ray ray = cam.ScreenPointToRay(screen);
+            return ray.GetPoint(-ray.origin.z / ray.direction.z);
         }
     }
 }

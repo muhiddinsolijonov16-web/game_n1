@@ -11,25 +11,6 @@ namespace Game.View
     public sealed class MapSpriteSet : System.IDisposable
     {
         private const int CastleTexSize = 64;
-        private const int HeartTexSize = 64;
-        private const int DigitCols = 5;
-        private const int DigitRows = 7;
-        private const int DigitPixelScale = 6;
-
-        // 5x7 piksellik raqamlar (1 = bo'yalgan)
-        private static readonly string[][] DigitBitmaps =
-        {
-            new[] { "01110", "10001", "10011", "10101", "11001", "10001", "01110" }, // 0
-            new[] { "00100", "01100", "00100", "00100", "00100", "00100", "01110" }, // 1
-            new[] { "01110", "10001", "00001", "00010", "00100", "01000", "11111" }, // 2
-            new[] { "11110", "00001", "00001", "01110", "00001", "00001", "11110" }, // 3
-            new[] { "00010", "00110", "01010", "10010", "11111", "00010", "00010" }, // 4
-            new[] { "11111", "10000", "11110", "00001", "00001", "10001", "01110" }, // 5
-            new[] { "00110", "01000", "10000", "11110", "10001", "10001", "01110" }, // 6
-            new[] { "11111", "00001", "00010", "00100", "01000", "01000", "01000" }, // 7
-            new[] { "01110", "10001", "10001", "01110", "10001", "10001", "01110" }, // 8
-            new[] { "01110", "10001", "10001", "01111", "00001", "00010", "01100" }  // 9
-        };
 
         private readonly List<Object> owned = new List<Object>();
         private readonly Sprite[] digits = new Sprite[10];
@@ -41,6 +22,8 @@ namespace Game.View
         public Sprite Dot { get; private set; }
         public Sprite Pill { get; private set; }
         public Sprite Tree { get; private set; }
+        public Sprite Panel { get; private set; }
+        public Sprite Glow { get; private set; }
         public Texture2D TerrainTexture { get; private set; }
 
         /// <summary>Raqam kengligi / balandligi nisbati.</summary>
@@ -48,11 +31,14 @@ namespace Game.View
 
         public MapSpriteSet(int terrainSeed)
         {
-            DigitAspect = (float)(DigitCols * DigitPixelScale) / (DigitRows * DigitPixelScale);
+            DigitAspect = (float)BadgeArt.DigitWidth / BadgeArt.DigitHeight;
             WhitePixel = CreateWhitePixel();
             SoftLine = CreateSoftLine();
             Castle = CreateCastle();
-            Heart = CreateHeart();
+            Heart = Smooth(BadgeArt.Heart(), BadgeArt.HeartSize, BadgeArt.HeartSize, BadgeArt.HeartSize, "MapHeart", Vector4.zero);
+            // burchak radiusi 72 / 300 = 0.24 birlik
+            Panel = Smooth(BadgeArt.Panel(), BadgeArt.PanelSize, BadgeArt.PanelSize, 300f, "MapPanel", new Vector4(72f, 72f, 72f, 72f));
+            Glow = Smooth(BadgeArt.Glow(), BadgeArt.GlowSize, BadgeArt.GlowSize, BadgeArt.GlowSize, "MapGlow", Vector4.zero);
             Dot = CreateDot();
             Pill = CreatePill();
             Tree = CreateTree();
@@ -86,6 +72,8 @@ namespace Game.View
             Dot = null;
             Pill = null;
             Tree = null;
+            Panel = null;
+            Glow = null;
             TerrainTexture = null;
             for (int i = 0; i < digits.Length; i++)
             {
@@ -182,46 +170,6 @@ namespace Game.View
             FillRect(px, w, 33, 57, 40, 61, white);
 
             return MakeSprite(px, w, w, w, FilterMode.Bilinear, "MapCastle", Vector4.zero);
-        }
-
-        private Sprite CreateHeart()
-        {
-            int w = HeartTexSize;
-            Color32[] px = new Color32[w * w];
-
-            const int samples = 3;
-            for (int py = 0; py < w; py++)
-            {
-                for (int pxl = 0; pxl < w; pxl++)
-                {
-                    int inside = 0;
-                    for (int sy = 0; sy < samples; sy++)
-                    {
-                        for (int sx = 0; sx < samples; sx++)
-                        {
-                            float u = (pxl + (sx + 0.5f) / samples) / w;
-                            float v = (py + (sy + 0.5f) / samples) / w;
-                            float x = (u - 0.5f) * 2.6f;
-                            float y = (v - 0.45f) * 2.6f;
-
-                            float a = x * x + y * y - 1f;
-                            float f = a * a * a - x * x * y * y * y;
-                            if (f <= 0f)
-                            {
-                                inside++;
-                            }
-                        }
-                    }
-
-                    if (inside > 0)
-                    {
-                        byte alpha = (byte)Mathf.RoundToInt(255f * inside / (samples * samples));
-                        px[py * w + pxl] = new Color32(255, 255, 255, alpha);
-                    }
-                }
-            }
-
-            return MakeSprite(px, w, w, w, FilterMode.Bilinear, "MapHeart", Vector4.zero);
         }
 
         /// <summary>Yumshoq chetli doira (askar nuqtasi uchun), 1 birlik.</summary>
@@ -357,39 +305,35 @@ namespace Game.View
 
         private void CreateDigits()
         {
-            int texW = DigitCols * DigitPixelScale;
-            int texH = DigitRows * DigitPixelScale;
-
             for (int d = 0; d < 10; d++)
             {
-                Color32[] px = new Color32[texW * texH];
-                string[] rows = DigitBitmaps[d];
-
-                for (int r = 0; r < DigitRows; r++)
-                {
-                    string row = rows[r];
-                    int texRowFromBottom = DigitRows - 1 - r;
-                    for (int c = 0; c < DigitCols; c++)
-                    {
-                        if (row[c] != '1')
-                        {
-                            continue;
-                        }
-
-                        FillRect(
-                            px,
-                            texW,
-                            c * DigitPixelScale,
-                            texRowFromBottom * DigitPixelScale,
-                            (c + 1) * DigitPixelScale - 1,
-                            (texRowFromBottom + 1) * DigitPixelScale - 1,
-                            new Color32(255, 255, 255, 255));
-                    }
-                }
-
                 // pixelsPerUnit = balandlik, shuning uchun sprite balandligi 1 birlik
-                digits[d] = MakeSprite(px, texW, texH, texH, FilterMode.Bilinear, "MapDigit" + d, Vector4.zero);
+                digits[d] = Smooth(BadgeArt.Digit(d), BadgeArt.DigitWidth, BadgeArt.DigitHeight,
+                    BadgeArt.DigitHeight, "MapDigit" + d, Vector4.zero);
             }
+        }
+
+        // mipmap bilan: kichik ko'rinsa ham tiniq va titramaydi
+        private Sprite Smooth(byte[] rgba, int width, int height, float pixelsPerUnit, string spriteName, Vector4 border)
+        {
+            Color32[] px = new Color32[width * height];
+            for (int i = 0; i < px.Length; i++)
+                px[i] = new Color32(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2], rgba[i * 4 + 3]);
+
+            Texture2D tex = new Texture2D(width, height, TextureFormat.RGBA32, true);
+            tex.name = spriteName + "_Tex";
+            tex.filterMode = FilterMode.Trilinear;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.mipMapBias = -0.5f;
+            tex.SetPixels32(px);
+            tex.Apply(true, true);
+
+            Sprite sprite = Sprite.Create(tex, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f),
+                pixelsPerUnit, 0, SpriteMeshType.FullRect, border);
+            sprite.name = spriteName;
+            owned.Add(tex);
+            owned.Add(sprite);
+            return sprite;
         }
 
         private Sprite MakeSprite(

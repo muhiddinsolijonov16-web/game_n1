@@ -1,6 +1,6 @@
 {
     "name": "Game.View",
     "rootNamespace": "Game.View",
-    "references": ["Game.Core"],
+    "references": ["Game.Core", "UnityEngine.UI"],
     "autoReferenced": true
 }

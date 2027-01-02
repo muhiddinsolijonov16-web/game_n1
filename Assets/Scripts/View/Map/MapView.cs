@@ -23,6 +23,8 @@ namespace Game.View
         private const int OrderFill = 1;
         private const int OrderGlowWide = 2;
         private const int OrderGlow = 3;
+        private const int OrderLight = 2;
+        private const int OrderBadgeGlow = 8;
         private const int OrderBorder = 4;
         private const int OrderTrees = 5;
         private const int OrderCastleShadow = 6;
@@ -159,6 +161,7 @@ namespace Game.View
             public SpriteRenderer Castle;
             public SpriteRenderer CastleShadow;
             public SpriteRenderer BadgeRim;
+            public SpriteRenderer BadgeGlow;
             public SpriteRenderer BadgePill;
             public SpriteRenderer BadgeHeart;
             public readonly SpriteRenderer[] Digits = new SpriteRenderer[MaxDigits];
@@ -233,6 +236,7 @@ namespace Game.View
             MapShapeWarp warp = new MapShapeWarp(mapHalf, data.Seed, warpAmplitude, warpFrequency, cornerRound, coastBoost);
 
             CreateOcean();
+            CreateSunlight();
 
             for (int i = 0; i < data.Regions.Count; i++)
             {
@@ -329,16 +333,22 @@ namespace Game.View
 
             string text = hp.ToString();
             float h = Mathf.Max(0.05f, badgeHeight);
-            float heartH = h * heartHeightFactor;
-            float digitH = h * digitHeightFactor;
+            float heartH = h * Mathf.Max(heartHeightFactor, 0.72f);
+            float digitH = h * Mathf.Max(digitHeightFactor, 0.68f);
             float digitW = digitH * sprites.DigitAspect;
-            float digitGap = digitW * digitSpacing;
+            float digitGap = digitW * (digitSpacing - 0.30f); // rasm chetida bo'sh joy bor
             float digitsW = text.Length * digitW + (text.Length - 1) * digitGap;
             float pad = h * 0.32f;
             float innerGap = h * 0.18f;
             float total = pad + heartH + innerGap + digitsW + pad;
             float left = -total * 0.5f;
             Vector2 c = v.BadgePos;
+
+            if (v.BadgeGlow != null)
+            {
+                v.BadgeGlow.transform.localPosition = new Vector3(c.x, c.y, 0f);
+                v.BadgeGlow.transform.localScale = new Vector3(total * 1.7f, h * 2.3f, 1f);
+            }
 
             PlaceSliced(v.BadgeRim, c, new Vector2(total + badgeRimThickness * 2f, h + badgeRimThickness * 2f));
             PlaceSliced(v.BadgePill, c, new Vector2(total, h));
@@ -445,6 +455,15 @@ namespace Game.View
             CreateMeshObject("Okean", mapRoot.transform, mesh, plainMaterial, OrderOcean, Vector3.zero);
         }
 
+        // chap tepadan tushayotgan iliq quyosh nuri (yer ustida, binolar ostida)
+        private void CreateSunlight()
+        {
+            float size = Mathf.Max(mapSize.x, mapSize.y) * 1.1f;
+            SpriteRenderer sun = CreateSprite("Quyosh", mapRoot.transform, sprites.Glow, OrderLight,
+                new Vector3(-mapHalf.x * 0.45f, mapHalf.y * 0.45f, 0f), new Vector3(size, size, 1f), 0f);
+            sun.color = new Color(1f, 0.93f, 0.72f, 0.22f);
+        }
+
         private void BuildRegion(MapRegion region, MapShapeWarp warp)
         {
             if (region.Polygon == null || region.Polygon.Length < 3)
@@ -549,6 +568,12 @@ namespace Game.View
 
             CreateTrees(v, ring);
 
+            // baza atrofidagi yumshoq nur
+            float spot = (v.BaseSize > 0f ? v.BaseSize : castleSize) * 2.1f;
+            SpriteRenderer light = CreateSprite("Nur", v.Root, sprites.Glow, OrderLight,
+                new Vector3(v.CastlePos.x, v.CastlePos.y, 0f), new Vector3(spot, spot * 0.8f, 1f), 0f);
+            light.color = new Color(1f, 0.95f, 0.80f, 0.26f);
+
             // qal'a (soya + o'zi)
             Sprite art = BaseSprite(-1);
             float size = art != null ? v.BaseSize : castleSize;
@@ -577,11 +602,13 @@ namespace Game.View
             }
 
             // jon nishoni: rim, kapsula, yurak, raqamlar
-            v.BadgeRim = CreateSprite("NishonRim", v.Root, sprites.Pill, OrderBadgeRim, Vector3.zero, Vector3.one, 0f);
+            v.BadgeGlow = CreateSprite("NishonNur", v.Root, sprites.Glow, OrderBadgeGlow, Vector3.zero, Vector3.one, 0f);
+            Stand(v.BadgeGlow);
+            v.BadgeRim = CreateSprite("NishonRim", v.Root, sprites.Panel, OrderBadgeRim, Vector3.zero, Vector3.one, 0f);
             v.BadgeRim.drawMode = SpriteDrawMode.Sliced;
-            v.BadgePill = CreateSprite("Nishon", v.Root, sprites.Pill, OrderBadgePill, Vector3.zero, Vector3.one, 0f);
+            v.BadgePill = CreateSprite("Nishon", v.Root, sprites.Panel, OrderBadgePill, Vector3.zero, Vector3.one, 0f);
             v.BadgePill.drawMode = SpriteDrawMode.Sliced;
-            v.BadgePill.color = badgeColor;
+            v.BadgePill.color = new Color(badgeColor.r, badgeColor.g, badgeColor.b, 0.98f);
             v.BadgeHeart = CreateSprite("Yurak", v.Root, sprites.Heart, OrderBadgeHeart, Vector3.zero, Vector3.one, 0f);
 
             for (int i = 0; i < MaxDigits; i++)
@@ -1098,7 +1125,7 @@ namespace Game.View
 
             if (v.FillMesh != null && v.FillColors != null && v.FillColors.Length > 0)
             {
-                v.FillColors[0] = Scale(c, fillCenterBrightness);
+                v.FillColors[0] = Scale(c, fillCenterBrightness * 1.08f);
                 Color rim = Scale(c, fillEdgeBrightness);
                 for (int i = 1; i < v.FillColors.Length; i++)
                 {
@@ -1170,9 +1197,16 @@ namespace Game.View
                 v.BadgeRim.color = rimColor;
             }
 
+            if (v.BadgeGlow != null)
+            {
+                Color halo = Color.Lerp(c, Color.white, 0.2f);
+                halo.a = v.OwnerIndex >= 0 ? 0.75f : 0f; // faqat egallangan hudud nishoni porlaydi
+                v.BadgeGlow.color = halo;
+            }
+
             if (v.BadgeHeart != null)
             {
-                Color heart = heartUsesOwnerColor ? Color.Lerp(c, Color.white, 0.25f) : heartColor;
+                Color heart = heartUsesOwnerColor ? Color.Lerp(c, Color.white, v.OwnerIndex >= 0 ? 0.15f : 0.75f) : heartColor;
                 heart.a = 1f;
                 v.BadgeHeart.color = heart;
             }
