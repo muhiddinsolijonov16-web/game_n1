@@ -12,7 +12,7 @@ O'YIN REJIMINI TANLANG	OYUN MODU SEÇ	ELIGE MODO	ESCOLHA O MODO	CHOISIS UN MODE	
 BOTGA QARSHI	BOTLARA KARŞI	CONTRA BOTS	CONTRA BOTS	CONTRE L’IA	GEGEN BOTS	LAWAN BOT	CONTRO BOT
 Online duel: siz va bitta raqib	Online düello: sen ve bir rakip	Duelo online: tú y un rival	Duelo online: você e um rival	Duel en ligne : toi et un rival	Online-Duell: du und ein Gegner	Duel online: kamu dan satu lawan	Duello online: tu e un rivale
 Online: hamma o'zi uchun, 4 o'yinchi	Online: herkes tek, 4 oyuncu	Online: todos contra todos, 4 jugadores	Online: todos contra todos, 4 jogadores	En ligne : chacun pour soi, 4 joueurs	Online: jeder gegen jeden, 4 Spieler	Online: semua lawan semua, 4 pemain	Online: tutti contro tutti, 4 giocatori
-Offline: 20 ta level	Çevrimdışı: 20 bölüm	Sin conexión: 20 niveles	Offline: 20 fases	Hors ligne : 20 niveaux	Offline: 20 Level	Offline: 20 level	Offline: 20 livelli
+Offline: cheksiz level	Çevrimdışı: ∞ bölüm	Sin conexión: ∞ niveles	Offline: ∞ fases	Hors ligne : ∞ niveaux	Offline: ∞ Level	Offline: ∞ level	Offline: ∞ livelli
 LEVEL TANLASH	BÖLÜM SEÇ	ELEGIR NIVEL	ESCOLHER FASE	CHOIX DU NIVEAU	LEVELAUSWAHL	PILIH LEVEL	SCEGLI LIVELLO
 Jami yulduzlar	Toplam yıldız	Estrellas totales	Total de estrelas	Total d’étoiles	Sterne gesamt	Total bintang	Stelle totali
 PROFIL	PROFİL	PERFIL	PERFIL	PROFIL	PROFIL	PROFIL	PROFILO
@@ -188,3 +188,4 @@ Sotib olish	Satın al	Comprar	Comprar	Acheter	Kaufen	Beli	Compra
 Do'konga o'tish	Mağazaya git	Ir a la tienda	Ir à loja	Aller à la boutique	Zum Shop	Ke toko	Vai al negozio
 Qal'a sig'imi	Kale kapasitesi	Capacidad del castillo	Capacidade do castelo	Capacité du château	Burgkapazität	Kapasitas kastel	Capienza castello
 Maxfiylik siyosati	Gizlilik politikası	Privacidad	Privacidade	Confidentialité	Datenschutz	Privasi	Privacy
+Avval qal'a sig'imini oshiring	Önce kale kapasitesini artır	Primero amplía la capacidad del castillo	Primeiro aumente a capacidade do castelo	Augmentez d’abord la capacité du château	Erhöhe zuerst die Burgkapazität	Tingkatkan kapasitas benteng dulu	Prima aumenta la capienza del castello

@@ -155,15 +155,11 @@ public sealed partial class GameUI
         return name.Length > 9 ? name.Substring(0, 8) + "…" : name;
     }
 
+    // nom xaritadagi rangga mos bo'lsin (skin tanlanganda botlar rangi almashadi)
     private static string BotName(int playerId)
     {
-        switch (playerId)
-        {
-            case 1: return L.T("Ko'k");
-            case 2: return L.T("Yashil");
-            case 3: return L.T("Sariq");
-            default: return L.T("Bot");
-        }
+        int color = PlayerProfile.ColorIndexOf(playerId);
+        return color >= 0 && color < PlayerProfile.SkinNames.Length ? L.T(PlayerProfile.SkinNames[color]) : L.T("Bot");
     }
 
     private void UpdateWeaponButtons()

@@ -52,7 +52,7 @@ public sealed partial class GameUI
 
         nextButton = UIKit.TextButton(dim.transform, "btn_gold", L.T("Keyingi level"), 50, () => OnLevel(session.Level + 1));
         againButton = UIKit.TextButton(dim.transform, "btn_blue", L.T("Qayta o'ynash"), 50, OnNewGame);
-        listButton = UIKit.TextButton(dim.transform, "btn_dark", L.T("Levellar"), 50, OnResultList);
+        listButton = UIKit.TextButton(dim.transform, "btn_dark", L.T("Menyu"), 50, OnResultList);
         foreach (Button button in new[] { nextButton, againButton, listButton })
             UIKit.Place((RectTransform)button.transform, center, 0f, 0f, 580f, 116f);
 
@@ -86,9 +86,9 @@ public sealed partial class GameUI
         resultReward.text = "+" + reward;
         resultPanel.sprite = UIKit.Art(won ? "res_win" : "res_lose");
 
-        bool hasNext = !online && won && session.Level < LevelCatalog.LevelCount;
+        bool hasNext = !online && won;
         nextButton.gameObject.SetActive(hasNext);
-        UIKit.TextOf(listButton).text = L.T(online ? "Menyu" : "Levellar");
+        UIKit.TextOf(listButton).text = L.T("Menyu");
         ((RectTransform)nextButton.transform).anchoredPosition = new Vector2(0f, -150f);
         ((RectTransform)againButton.transform).anchoredPosition = new Vector2(0f, hasNext ? -280f : -190f);
         ((RectTransform)listButton.transform).anchoredPosition = new Vector2(0f, hasNext ? -410f : -340f);
@@ -107,8 +107,7 @@ public sealed partial class GameUI
 
     private void OnResultList()
     {
-        if (session.IsOnlineMatch) ShowMenu();
-        else ShowLevels();
+        ShowMenu();
     }
 
     private void OnNewGame()

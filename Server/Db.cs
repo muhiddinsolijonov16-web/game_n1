@@ -34,6 +34,9 @@ public sealed class Db(string connectionString)
             alter table players add column if not exists reward_day date not null default 'epoch';
             alter table players add column if not exists day_coins integer not null default 0;
             alter table players add column if not exists claimed_levels integer not null default 0;
+            alter table players add column if not exists reward_level integer not null default 0;
+            update players set reward_level = length(ltrim((claimed_levels::bit(32))::text, '0'))
+                where reward_level = 0 and claimed_levels > 0;
             create table if not exists matches (
                 first_id  bigint not null,
                 second_id bigint not null,
@@ -78,7 +81,7 @@ public sealed class Db(string connectionString)
         await using var command = _source.CreateCommand("""
             insert into players (token_hash, name) values ($1, $2)
             on conflict (token_hash) do update set token_hash = excluded.token_hash
-            returning id, name, games, wins, coins, gems, speed, start_hp, tank, rocket, skins, last_claim, rating, quest_day, quest_mask, capacity
+            returning id, name, games, wins, coins, gems, speed, start_hp, tank, rocket, skins, last_claim, rating, quest_day, quest_mask, capacity, reward_level
             """);
         command.Parameters.AddWithValue(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
         command.Parameters.AddWithValue("Askar" + Random.Shared.Next(1000, 10000));
@@ -97,7 +100,8 @@ public sealed class Db(string connectionString)
             LastClaim = reader.GetInt64(11),
             Rating = reader.GetInt32(12),
             QuestDay = reader.GetInt32(13),
-            QuestMask = reader.GetInt32(14)
+            QuestMask = reader.GetInt32(14),
+            RewardLevel = reader.GetInt32(16)
         };
     }
 
@@ -192,19 +196,19 @@ public sealed class Db(string connectionString)
 
     /// <summary>
     /// Offline level mukofoti: har bir level uchun faqat birinchi marta beriladi.
-    /// Takroriy so'rov xato emas, shunchaki tanga qo'shilmaydi.
+    /// Level avvalgisidan katta bo'lishi kerak (eski navbat uchun 20 tagacha oraliqqa ruxsat).
     /// </summary>
     public async Task ClaimReward(long id, int level, int coins, long seq)
     {
         await using var command = _source.CreateCommand("""
             update players
-            set coins = coins + (case when claimed_levels & $2 = 0 then $3 else 0 end),
-                claimed_levels = claimed_levels | $2,
+            set coins = coins + (case when $2 > reward_level and $2 <= reward_level + 20 then $3 else 0 end),
+                reward_level = case when $2 > reward_level and $2 <= reward_level + 20 then $2 else reward_level end,
                 last_claim = greatest(last_claim, $4)
             where id = $1
             """);
         command.Parameters.AddWithValue(id);
-        command.Parameters.AddWithValue(1 << (level - 1));
+        command.Parameters.AddWithValue(level);
         command.Parameters.AddWithValue(coins);
         command.Parameters.AddWithValue(seq);
         await command.ExecuteNonQueryAsync();
@@ -326,9 +330,8 @@ public sealed class Db(string connectionString)
 
         // qatorlar id tartibida qulflanadi (ikki o'yin bir-birini kutib qotib qolmasin)
         var current = new Dictionary<long, int>();
-        var today = new Dictionary<long, int>(); // bugun online'dan olingan tanga
         await using (var select = new NpgsqlCommand(
-            "select id, rating, case when reward_day = current_date then day_coins else 0 end from players where id = any($1) order by id for update",
+            "select id, rating from players where id = any($1) order by id for update",
             connection, transaction))
         {
             select.Parameters.AddWithValue(ids);
@@ -336,7 +339,6 @@ public sealed class Db(string connectionString)
             while (await reader.ReadAsync())
             {
                 current[reader.GetInt64(0)] = reader.GetInt32(1);
-                today[reader.GetInt64(0)] = reader.GetInt32(2);
             }
         }
 
@@ -370,16 +372,14 @@ public sealed class Db(string connectionString)
         {
             bool fair = Enumerable.Range(0, ids.Length).All(j => j == i || rated[i, j]);
             int coins = i == winner && coinsAllowed && fair
-                ? Math.Max(0, Math.Min(Economy.OnlineWinReward, Economy.OnlineDailyCoinCap - today[ids[i]]))
+                ? Economy.OnlineWinReward
                 : 0;
             changes[i] = (ratings[i], coins);
 
             await using var update = new NpgsqlCommand(
                 """
                 update players
-                set games = games + 1, wins = wins + $2, rating = rating + $3, coins = coins + $4,
-                    day_coins = (case when reward_day = current_date then day_coins else 0 end) + $4,
-                    reward_day = current_date
+                set games = games + 1, wins = wins + $2, rating = rating + $3, coins = coins + $4
                 where id = $1
                 """,
                 connection, transaction);

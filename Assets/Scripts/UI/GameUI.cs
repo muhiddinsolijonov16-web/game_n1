@@ -120,7 +120,6 @@ public sealed partial class GameUI : MonoBehaviour
         if (leadersPanel.activeSelf) leadersPanel.SetActive(false);
         else if (friendsPanel.activeSelf) friendsPanel.SetActive(false);
         else if (menu.activeSelf) Application.Quit();
-        else if (levels.activeSelf) Open(modes);
         else ShowMenu();
 #endif
     }
@@ -152,7 +151,6 @@ public sealed partial class GameUI : MonoBehaviour
         BuildHud();
         BuildMenu();
         BuildModes();
-        BuildLevels();
         BuildProfile();
         BuildSettings();
         BuildQuests();
@@ -165,7 +163,7 @@ public sealed partial class GameUI : MonoBehaviour
         BuildLeaders();
         BuildFriends();
 
-        screens = new[] { hud, menu, modes, levels, profile, settings, quests, shop, castles, lab, search, result };
+        screens = new[] { hud, menu, modes, profile, settings, quests, shop, castles, lab, search, result };
     }
 
     // Hamma menyular orqasidagi fon rasmi

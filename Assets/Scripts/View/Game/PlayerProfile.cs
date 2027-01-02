@@ -22,7 +22,8 @@ public static class PlayerProfile
     private const string PendingKey = "srv_pending"; // yuborilmagan mukofotlar: "raqam:level,..."
     private const string SeqKey = "srv_seq";
     private const string SkinKey = "srv_skin";
-    private const string WonKey = "won_levels"; // mukofoti olingan levellar (bit-niqob)
+    private const string WonKey = "won_levels"; // eski yozuv (bit-niqob), faqat o'qiladi
+    private const string WonLevelKey = "won_level"; // mukofoti olingan eng katta level
     private const int MaxPending = 100;
 
     private static readonly SemaphoreSlim Gate = new SemaphoreSlim(1, 1);
@@ -41,7 +42,7 @@ public static class PlayerProfile
         }
     }
 
-    public static int LevelOf(Upgrade upgrade) => Mathf.Clamp(Cached.Levels[(int)upgrade], 0, MaxLevel);
+    public static int LevelOf(Upgrade upgrade) => Mathf.Clamp(Cached.Levels[(int)upgrade], 0, Economy.MaxOf((int)upgrade));
 
     // Keyingi daraja narxi
     public static int PriceOf(Upgrade upgrade) => Economy.PriceOf((int)upgrade, LevelOf(upgrade));
@@ -59,14 +60,16 @@ public static class PlayerProfile
     // Offline level yutildi. Tanga faqat birinchi marta: navbatga yoziladi va serverga yuboriladi
     public static void RecordWin(int level)
     {
-        int won = PlayerPrefs.GetInt(WonKey, 0);
-        int bit = 1 << (level - 1);
-        if ((won & bit) != 0)
+        int won = Mathf.Max(PlayerPrefs.GetInt(WonLevelKey, 0), Cached.RewardLevel);
+        // eski bit-niqobdagi eng katta level
+        for (int old = PlayerPrefs.GetInt(WonKey, 0), i = 1; old != 0; old >>= 1, i++)
+            if ((old & 1) != 0) won = Mathf.Max(won, i);
+        if (level <= won)
         {
             LastWinReward = 0;
             return;
         }
-        PlayerPrefs.SetInt(WonKey, won | bit);
+        PlayerPrefs.SetInt(WonLevelKey, level);
         LastWinReward = RewardFor(level);
 
         var pending = Pending();
@@ -333,6 +336,7 @@ public static class PlayerProfile
         PlayerPrefs.DeleteKey(PendingKey);
         PlayerPrefs.DeleteKey(SeqKey);
         PlayerPrefs.DeleteKey(WonKey);
+        PlayerPrefs.DeleteKey(WonLevelKey);
         PlayerPrefs.DeleteKey(SkinKey);
         PlayerPrefs.DeleteKey(NameKey);
         PlayerStats.ForgetAll();
@@ -363,15 +367,15 @@ public static class PlayerProfile
         PlayerPrefs.Save();
     }
 
-    // Askar to'liq bo'lsa tank, tank to'liq bo'lsa raketa ochiladi
-    public static bool IsOpen(Upgrade upgrade) => TestMode || Economy.IsOpen((int)upgrade, Cached.Levels);
+    // Tank va raketa tangaga sotib olingach ochiladi
+    public static bool IsOpen(Upgrade upgrade) => TestMode || Economy.IsUnlocked((int)upgrade, Cached.Levels);
 
     public static bool IsOpen(Weapon weapon) =>
         IsOpen(weapon == Weapon.Tank ? Upgrade.Tank : Upgrade.Rocket);
 
     public static int DamageOf(Weapon weapon) => weapon == Weapon.Tank
         ? Economy.BaseDamage + LevelOf(Upgrade.Tank)
-        : Economy.BaseDamage + LevelOf(Upgrade.Rocket); // oxirgi darajada 15
+        : Economy.BaseDamage + LevelOf(Upgrade.Rocket); // 5-darajada 15
 
     // Qurol otilganda o'z qal'angizdan ayiriladigan askar
     public static int CostOf(Weapon weapon) => weapon == Weapon.Tank ? 8 : 10;

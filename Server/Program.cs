@@ -242,7 +242,7 @@ app.MapPost("/me/reward", async (HttpRequest request) =>
     if (db is null) return Results.StatusCode(503);
     string token = TokenOf(request);
     if (token is null) return Results.Unauthorized();
-    if (!int.TryParse(request.Query["level"], out int level) || level < 1 || level > LevelCatalog.LevelCount
+    if (!int.TryParse(request.Query["level"], out int level) || level < 1
         || !long.TryParse(request.Query["seq"], out long seq) || seq < 1)
         return Results.BadRequest();
 
@@ -259,12 +259,12 @@ app.MapPost("/me/upgrade", async (HttpRequest request) =>
     string token = TokenOf(request);
     if (token is null) return Results.Unauthorized();
     if (!int.TryParse(request.Query["id"], out int id) || id < 0 || id >= Economy.UpgradeCount
-        || !int.TryParse(request.Query["level"], out int level) || level < 0 || level >= Economy.MaxLevel)
+        || !int.TryParse(request.Query["level"], out int level) || level < 0 || level >= Economy.MaxOf(id))
         return Results.BadRequest();
 
     var profile = await Account(request.HttpContext, token);
     if (profile is null) return Results.StatusCode(429);
-    if (!Economy.IsOpen(id, profile.Levels)
+    if (!Economy.FitsCapacity(id, profile.Levels)
         || !await db.BuyUpgrade(profile.Id, id, level, Economy.PriceOf(id, level)))
         return Results.Conflict();
     return ProfileText(await db.GetOrCreate(token));

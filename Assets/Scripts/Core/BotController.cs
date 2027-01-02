@@ -14,10 +14,15 @@ namespace Game.Core
         private readonly GameConfig _config;
         private readonly int _thinkTicks;
         private int _nextThinkTick;
+        private readonly float _speed;
+        private readonly bool _coordinated;
 
         /// <summary>Bot yaratadi. thinkSeconds qancha kichik bo'lsa, bot shuncha kuchli.</summary>
-        public BotController(GameSimulation simulation, GameConfig config, float thinkSeconds = 2f)
+        public BotController(GameSimulation simulation, GameConfig config, float thinkSeconds = 2f,
+            float speed = 1f, bool coordinated = false)
         {
+            _speed = Math.Max(0.1f, speed);
+            _coordinated = coordinated;
             _simulation = simulation ?? throw new ArgumentNullException(nameof(simulation));
             _config = config ?? throw new ArgumentNullException(nameof(config));
             _thinkTicks = Math.Max(1, (int)Math.Round(thinkSeconds * config.TicksPerSecond));
@@ -39,7 +44,8 @@ namespace Game.Core
         /// <summary>Bitta bot uchun bitta buyruq. Buyruq berilsa true.</summary>
         public bool Act(int playerId)
         {
-            return TryCapture(playerId) || TrySupport(playerId) || TryPressure(playerId);
+            return TryCapture(playerId) || (_coordinated && TryJointAttack(playerId))
+                || TrySupport(playerId) || TryPressure(playerId);
         }
 
         /// <summary>Eng kam askar talab qiladigan, egallab bo'ladigan nishonga hujum qiladi.</summary>
@@ -74,7 +80,47 @@ namespace Game.Core
                 }
             }
 
-            return bestFrom >= 0 && _simulation.SendSoldiers(playerId, bestFrom, bestTo);
+            return bestFrom >= 0 && Send(playerId, bestFrom, bestTo);
+        }
+
+        // Bitta qal'a yetmasa, nishonga qo'shni qal'alarning hammasidan birga hujum qiladi
+        private bool TryJointAttack(int playerId)
+        {
+            GameState state = _simulation.State;
+            foreach (Territory to in state.Territories)
+            {
+                if (to.OwnerId == playerId) continue;
+                int need = to.Hp + (to.OwnerId == Territory.Neutral ? 0 : 1) - Incoming(playerId, to.Id);
+                if (need <= 0) continue;
+
+                int total = 0;
+                foreach (int id in to.Neighbors)
+                {
+                    Territory from = state.Territories[id];
+                    if (from.OwnerId == playerId) total += GameRules.SendableCount(_config, from);
+                }
+                if (total < need) continue;
+
+                bool sent = false;
+                foreach (int id in to.Neighbors)
+                    if (state.Territories[id].OwnerId == playerId && Send(playerId, id, to.Id)) sent = true;
+                if (sent) return true;
+            }
+            return false;
+        }
+
+        // askar yuborish va yangi chiqqanlarni bot tezligiga moslash
+        private bool Send(int playerId, int fromId, int toId)
+        {
+            var soldiers = _simulation.State.Soldiers;
+            int before = soldiers.Count;
+            if (!_simulation.SendSoldiers(playerId, fromId, toId)) return false;
+            for (int i = before; i < soldiers.Count; i++)
+            {
+                soldiers[i].TotalTicks = Math.Max(1, (int)Math.Round(soldiers[i].TotalTicks / _speed));
+                soldiers[i].ElapsedTicks = (int)Math.Round(soldiers[i].ElapsedTicks / _speed);
+            }
+            return true;
         }
 
         /// <summary>Atrofida dushmani yo'q qal'a askarini chegaradagi qo'shni qal'aga yuboradi.</summary>
@@ -84,7 +130,7 @@ namespace Game.Core
             foreach (Territory from in state.Territories)
             {
                 if (from.OwnerId != playerId || IsFront(playerId, from)) continue;
-                if (from.Hp < _config.MaxHp / 2) continue;
+                if (from.Hp < GameRules.MaxHpOf(state, _config, playerId) / 2) continue;
 
                 int bestTo = -1;
                 int bestHp = int.MaxValue;
@@ -101,7 +147,7 @@ namespace Game.Core
                     }
                 }
 
-                if (bestTo >= 0 && _simulation.SendSoldiers(playerId, from.Id, bestTo)) return true;
+                if (bestTo >= 0 && Send(playerId, from.Id, bestTo)) return true;
             }
 
             return false;
@@ -113,7 +159,7 @@ namespace Game.Core
             GameState state = _simulation.State;
             foreach (Territory from in state.Territories)
             {
-                if (from.OwnerId != playerId || from.Hp < _config.MaxHp - 2) continue;
+                if (from.OwnerId != playerId || from.Hp < GameRules.MaxHpOf(state, _config, playerId) - 2) continue;
 
                 int bestTo = -1;
                 int bestHp = int.MaxValue;
@@ -127,7 +173,7 @@ namespace Game.Core
                     }
                 }
 
-                if (bestTo >= 0 && _simulation.SendSoldiers(playerId, from.Id, bestTo)) return true;
+                if (bestTo >= 0 && Send(playerId, from.Id, bestTo)) return true;
             }
 
             return false;

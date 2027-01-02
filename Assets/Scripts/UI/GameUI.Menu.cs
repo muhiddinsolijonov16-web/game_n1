@@ -8,6 +8,7 @@ public sealed partial class GameUI
 {
     private GameObject menu;
     private Text playText;
+    private Text menuLevel;
     private GameObject otherButton;
     private Image dailyBar;
     private Text dailyCount;
@@ -29,6 +30,10 @@ public sealed partial class GameUI
         Button other = UIKit.TextButton(root, "btn_dark", L.T("Boshqa o'yin"), 38, () => Open(modes));
         UIKit.Place((RectTransform)other.transform, bottom, 0f, 660f, 460f, 90f);
         otherButton = other.gameObject;
+
+        menuLevel = UIKit.Fit(UIKit.Label(root, "", 64));
+        menuLevel.color = UIKit.Gold;
+        UIKit.Place(menuLevel.rectTransform, bottom, 0f, 760f, 700f, 90f);
 
         Image daily = UIKit.Panel(root, "row");
         UIKit.Place(daily.rectTransform, bottom, 0f, 305f, 880f, 150f);
@@ -84,6 +89,7 @@ public sealed partial class GameUI
         castleIcon.texture = SkinTexture(PlayerProfile.Skin);
         playText.text = L.T(canContinue ? "DAVOM ETISH" : "O'YNASH");
         otherButton.SetActive(canContinue);
+        menuLevel.text = L.F("Level {0}", canContinue ? session.Level : LevelProgress.Unlocked);
 
         int done = 0;
         for (int i = 0; i < Economy.QuestCount; i++)

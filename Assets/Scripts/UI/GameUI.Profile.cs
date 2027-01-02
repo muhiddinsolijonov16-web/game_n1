@@ -157,8 +157,7 @@ public sealed partial class GameUI
         statValues[2].text = LevelProgress.TotalStars.ToString();
         statValues[3].text = server.Id > 0 ? server.Rating.ToString() : "—";
 
-        int best = LevelProgress.BestLevel;
-        statRows[0].text = best + " / " + LevelCatalog.LevelCount;
+        statRows[0].text = LevelProgress.Unlocked.ToString();
         int minutes = PlayerStats.Seconds / 60;
         statRows[1].text = L.F("{0} soat {1} daq", minutes / 60, minutes % 60);
         statRows[2].text = Number(PlayerStats.SoldiersSent);

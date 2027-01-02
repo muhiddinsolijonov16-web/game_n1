@@ -18,7 +18,7 @@ public sealed partial class GameUI
     {
         "Online duel: siz va bitta raqib",
         "Online: hamma o'zi uchun, 4 o'yinchi",
-        "Offline: 20 ta level"
+        "Offline: cheksiz level"
     };
 
     private void BuildModes()
@@ -80,7 +80,7 @@ public sealed partial class GameUI
     {
         if (mode == 2)
         {
-            ShowLevels();
+            OnLevel(LevelProgress.Unlocked);
             return;
         }
 

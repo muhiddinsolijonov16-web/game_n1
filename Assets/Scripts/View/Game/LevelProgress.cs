@@ -5,18 +5,15 @@ public static class LevelProgress
 {
     private const string Key = "unlocked_level";
 
-    // Eng oxirgi ochiq level (boshida 1)
+    // Navbatdagi level (boshida 1). Hisob tiklanganda serverdagi mukofotlangan leveldan davom etadi
     public static int Unlocked =>
-        Mathf.Clamp(PlayerPrefs.GetInt(Key, 1), 1, LevelCatalog.LevelCount);
-
-    // Level ochiqmi?
-    public static bool IsUnlocked(int level) => level >= 1 && (PlayerProfile.TestMode ? level <= LevelCatalog.LevelCount : level <= Unlocked);
+        Mathf.Max(1, PlayerPrefs.GetInt(Key, 1), PlayerProfile.Server.RewardLevel + 1);
 
     // Yutganda chaqiriladi: keyingi levelni ochadi
     public static void Complete(int level)
     {
         // Eski levelni qayta yutsa, hech narsa o'zgarmaydi
-        if (level != Unlocked || level >= LevelCatalog.LevelCount) return;
+        if (level != Unlocked) return;
 
         PlayerPrefs.SetInt(Key, level + 1);
         PlayerPrefs.Save();
@@ -29,7 +26,7 @@ public static class LevelProgress
     /// <summary>Levelda olingan eng yaxshi yulduz soni (0-3).</summary>
     public static int Stars(int level)
     {
-        if (level < 1 || level > LevelCatalog.LevelCount) return 0;
+        if (level < 1) return 0;
         string saved = PlayerPrefs.GetString(StarsKey, string.Empty);
         int stars = level <= saved.Length ? Mathf.Clamp(saved[level - 1] - '0', 0, 3) : 0;
         // yulduzlar qo'shilishidan oldin yutilgan levellar kamida 1 yulduzli
@@ -38,9 +35,9 @@ public static class LevelProgress
 
     public static void SetStars(int level, int stars)
     {
-        if (level < 1 || level > LevelCatalog.LevelCount || stars <= Stars(level)) return;
+        if (level < 1 || stars <= Stars(level)) return;
         char[] saved = PlayerPrefs.GetString(StarsKey, string.Empty)
-            .PadRight(LevelCatalog.LevelCount, '0').ToCharArray();
+            .PadRight(level, '0').ToCharArray();
         saved[level - 1] = (char)('0' + Mathf.Clamp(stars, 0, 3));
         PlayerPrefs.SetString(StarsKey, new string(saved));
         PlayerPrefs.Save();
@@ -51,26 +48,15 @@ public static class LevelProgress
         get
         {
             int sum = 0;
-            for (int i = 1; i <= LevelCatalog.LevelCount; i++) sum += Stars(i);
+            for (int i = 1; i <= Unlocked; i++) sum += Stars(i);
             return sum;
         }
     }
 
-    /// <summary>Yulduzi bor eng katta level (hali yutilmagan bo'lsa 0).</summary>
-    public static int BestLevel
-    {
-        get
-        {
-            for (int i = LevelCatalog.LevelCount; i >= 1; i--)
-                if (Stars(i) > 0) return i;
-            return 0;
-        }
-    }
-
-    // Sinov uchun: hamma levelni ochish
+    // Sinov uchun: 100-levelga o'tish
     public static void UnlockAll()
     {
-        PlayerPrefs.SetInt(Key, LevelCatalog.LevelCount);
+        PlayerPrefs.SetInt(Key, LevelCatalog.MaxDifficultyLevel);
         PlayerPrefs.Save();
     }
 

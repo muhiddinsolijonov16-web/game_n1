@@ -50,6 +50,18 @@ namespace Game.Core
         }
 
         /// <summary>Shu o'yinchi qal'asining eng katta sig'imi (laboratoriya qo'shimchasi bilan).</summary>
+        /// <summary>Neytral hududlar = o'yinchilar boshlang'ich askarining o'rtachasi. O'yin boshida chaqiriladi.</summary>
+        public static void SetNeutralToAverage(GameState state)
+        {
+            int sum = 0, count = 0;
+            foreach (Territory t in state.Territories)
+                if (t.OwnerId != Territory.Neutral) { sum += t.Hp; count++; }
+            if (count == 0) return;
+            int average = System.Math.Max(1, (int)System.Math.Round((double)sum / count, System.MidpointRounding.AwayFromZero));
+            foreach (Territory t in state.Territories)
+                if (t.OwnerId == Territory.Neutral) t.Hp = average;
+        }
+
         public static int MaxHpOf(GameState state, GameConfig config, int playerId) =>
             config.MaxHp + (state.IsValidPlayer(playerId) ? state.Players[playerId].CapacityBonus : 0);
 

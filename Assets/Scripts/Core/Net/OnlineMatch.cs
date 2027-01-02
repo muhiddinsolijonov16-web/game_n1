@@ -48,6 +48,7 @@ namespace Game.Core.Net
                 state.Players[territory.OwnerId].CapacityBonus = loadout.CapacityBonus;
                 territory.Hp = Math.Min(GameRules.MaxHpOf(state, config, territory.OwnerId), territory.Hp + loadout.BonusHp);
             }
+            GameRules.SetNeutralToAverage(state);
         }
 
         private Loadout LoadoutOf(int playerId) =>

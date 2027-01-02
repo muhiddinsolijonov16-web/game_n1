@@ -238,7 +238,7 @@ namespace Game.View
         /// <summary>true bo'lsa, simulyatsiya, bot va boshqaruv to'xtab turadi (menyu ochiq).</summary>
         public bool Paused { get; set; }
 
-        /// <summary>Hozirgi level raqami (1-20).</summary>
+        /// <summary>Hozirgi level raqami.</summary>
         public int Level { get { return level; } }
 
         /// <summary>Odam o'yinchi g'alaba qozondimi.</summary>
@@ -312,7 +312,7 @@ namespace Game.View
         /// <summary>Berilgan levelni boshlaydi.</summary>
         public void StartLevel(int number)
         {
-            level = Mathf.Clamp(number, 1, LevelCatalog.LevelCount);
+            level = Mathf.Max(1, number);
             toastUntil = 0f;
             StartMatch();
         }
@@ -471,13 +471,16 @@ namespace Game.View
                 humanPlayerId = 0;
             }
 
-            // Profil: qal'a sig'imi va qo'shimcha boshlang'ich askar
-            state.Players[humanPlayerId].CapacityBonus = PlayerProfile.CapacityBonus;
+            // Boshlang'ich askar va sig'im: odamniki profildan, botlarniki levelga qarab
+            foreach (Player player in state.Players)
+                player.CapacityBonus = player.Id == humanPlayerId ? PlayerProfile.CapacityBonus : info.BotCapacityBonus;
             foreach (Territory territory in state.Territories)
             {
-                if (territory.OwnerId == humanPlayerId)
-                    territory.Hp = Mathf.Min(GameRules.MaxHpOf(state, config, humanPlayerId), territory.Hp + PlayerProfile.BonusHp);
+                if (territory.OwnerId == Territory.Neutral) continue;
+                int bonus = territory.OwnerId == humanPlayerId ? PlayerProfile.BonusHp : info.BotStartBonus;
+                territory.Hp = Mathf.Min(GameRules.MaxHpOf(state, config, territory.OwnerId), territory.Hp + bonus);
             }
+            GameRules.SetNeutralToAverage(state);
 
             SetupView(state);
         }
@@ -537,7 +540,8 @@ namespace Game.View
             weapons = new WeaponLayer();
             WeaponDragging = false;
             Armed = null;
-            bot = new BotController(simulation, config, LevelCatalog.Get(level).BotThinkSeconds);
+            LevelInfo botInfo = LevelCatalog.Get(level);
+            bot = new BotController(simulation, config, botInfo.BotThinkSeconds, botInfo.BotSpeed, botInfo.BotCoordinated);
 
             soldierLayer = new SoldierLayer(
                 transform, soldierSize, pathCurvature, soldierSortingOrder,

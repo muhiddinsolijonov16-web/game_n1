@@ -8,11 +8,20 @@ namespace Game.Core
     {
         // kuchaytirishlar tartibi: 0 tezlik, 1 jon, 2 tank, 3 raketa, 4 sig'im
         public const int Speed = 0, StartHp = 1, Tank = 2, Rocket = 3, Capacity = 4, UpgradeCount = 5;
-        public const int CapacityStep = 2; // har daraja qal'a sig'imiga +2 (20 dan 30 gacha)
+        public const int CapacityStep = 1; // har daraja qal'a sig'imiga +1 (20 dan 100 gacha)
         // profil matnida birinchi 4 daraja eski joyida, keyingilari oxirida turadi
         public const int FirstLevelCount = 4;
 
-        public const int MaxLevel = 5;
+        public const int MaxLevel = 5; // tezlik, tank, raketa
+        public const int BaseSoldiers = 3;   // boshlang'ich askar (kuchaytirishsiz)
+        public const int BaseCapacity = 20;  // qal'a sig'imi (kuchaytirishsiz)
+        public const int SoldierLimit = 100; // boshlang'ich askar va sig'imning eng katta qiymati
+        public const int TankUnlockPrice = 1500, RocketUnlockPrice = 3000;
+        public const int CheapLevels = 5;    // birinchi 5 daraja arzon
+
+        public static int MaxOf(int upgrade) =>
+            upgrade == StartHp ? SoldierLimit - BaseSoldiers
+            : upgrade == Capacity ? SoldierLimit - BaseCapacity : MaxLevel;
         public const float SpeedStep = 0.08f;
         public const int BaseDamage = 10;
 
@@ -53,9 +62,6 @@ namespace Game.Core
 
         // bundan qisqa online o'yin tanga bermaydi (darhol taslim bo'lib tanga yig'ishga qarshi)
         public const int MinRewardSeconds = 30;
-        // online o'yindan bir kunda shundan ko'p tanga olinmaydi (ko'p hisobli aldashga qarshi)
-        public const int OnlineDailyCoinCap = 100;
-
         /// <summary>
         /// Elo reytingining o'zgarishi: har bir o'yinchi qolganlarning har biri bilan solishtiriladi.
         /// places: 0 = birinchi. rated[i, j] = false bo'lsa, bu juftlik hisobga olinmaydi.
@@ -86,19 +92,24 @@ namespace Game.Core
             return changes;
         }
 
-        public static int LevelReward(int level) => 20 + level * 3;
+        public static int LevelReward(int level) => 20 + Math.Min(level, 100) * 3;
 
         /// <summary>Hozirgi darajadan keyingisiga o'tish narxi (tangada).</summary>
-        public static int PriceOf(int upgrade, int level) =>
-            (level + 1) * (upgrade == Rocket ? 100 : upgrade == Tank ? 60 : upgrade == Capacity ? 40 : 30);
-
-        /// <summary>Askar to'liq bo'lsa tank, tank to'liq bo'lsa raketa ochiladi.</summary>
-        public static bool IsOpen(int upgrade, int[] levels)
+        public static int PriceOf(int upgrade, int level)
         {
-            if (upgrade == Tank) return levels[Speed] >= MaxLevel && levels[StartHp] >= MaxLevel;
-            if (upgrade == Rocket) return IsOpen(Tank, levels) && levels[Tank] >= MaxLevel;
-            return true;
+            // tank va raketa: 0-darajadan 1-darajaga o'tish = qurolni ochish
+            if (upgrade == Tank) return level == 0 ? TankUnlockPrice : 100 * (level + 1);
+            if (upgrade == Rocket) return level == 0 ? RocketUnlockPrice : 150 * (level + 1);
+            return level < CheapLevels ? 10 + 5 * level : 30 + (level - CheapLevels + 1) * 8;
         }
+
+        /// <summary>Tank va raketa sotib olingach ishlaydi, qolganlari doim ochiq.</summary>
+        public static bool IsUnlocked(int upgrade, int[] levels) =>
+            (upgrade != Tank && upgrade != Rocket) || levels[upgrade] > 0;
+
+        /// <summary>Boshlang'ich askar qal'a sig'imidan oshib ketmasin.</summary>
+        public static bool FitsCapacity(int upgrade, int[] levels) =>
+            upgrade != StartHp || BaseSoldiers + levels[StartHp] < BaseCapacity + levels[Capacity] * CapacityStep;
     }
 
     /// <summary>Serverdagi profil. Matn ko'rinishida yuboriladi va telefonda saqlanadi.</summary>
@@ -116,6 +127,7 @@ namespace Game.Core
         public int Rating = Economy.StartRating;
         public int QuestDay;
         public int QuestMask; // shu kuni olingan mukofotlar (bit-niqob)
+        public int RewardLevel; // mukofoti berilgan eng katta offline level
 
         public bool Owns(int skin) => (Skins & (1 << skin)) != 0;
 
@@ -128,6 +140,7 @@ namespace Game.Core
             text.Append('\n').Append(Skins).Append('\n').Append(LastClaim).Append('\n').Append(Rating)
                 .Append('\n').Append(QuestDay).Append('\n').Append(QuestMask);
             for (int i = Economy.FirstLevelCount; i < Levels.Length; i++) text.Append('\n').Append(Levels[i]);
+            text.Append('\n').Append(RewardLevel);
             return text.ToString();
         }
 
@@ -159,8 +172,10 @@ namespace Game.Core
                     state.QuestDay = int.Parse(lines[9 + first]);
                     state.QuestMask = int.Parse(lines[10 + first]);
                 }
-                for (int i = first; i < Economy.UpgradeCount && lines.Length > 11 + i - first; i++)
-                    state.Levels[i] = int.Parse(lines[11 + i - first]);
+                for (int i = first; i < Economy.UpgradeCount && lines.Length > 11 + i; i++)
+                    state.Levels[i] = int.Parse(lines[11 + i]);
+                int reward = 11 + Economy.UpgradeCount;
+                if (lines.Length > reward) state.RewardLevel = int.Parse(lines[reward]);
                 return state;
             }
             catch (FormatException) { return null; }
@@ -183,7 +198,7 @@ namespace Game.Core
         public int BonusHp => _levels[Economy.StartHp];
         public int CapacityBonus => _levels[Economy.Capacity] * Economy.CapacityStep;
         public float SpeedMultiplier => 1f + _levels[Economy.Speed] * Economy.SpeedStep;
-        public bool CanUse(int upgrade) => _allOpen || Economy.IsOpen(upgrade, _levels);
+        public bool CanUse(int upgrade) => _allOpen || Economy.IsUnlocked(upgrade, _levels);
         public int ExtraDamage(int upgrade) => _levels[upgrade];
     }
 }

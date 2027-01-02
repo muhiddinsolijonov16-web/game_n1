@@ -62,24 +62,29 @@ public sealed partial class GameUI
         {
             var upgrade = (PlayerProfile.Upgrade)i;
             int level = PlayerProfile.LevelOf(upgrade);
-            labInfo[i].text = upgrade == PlayerProfile.Upgrade.Speed
+            bool weapon = upgrade == PlayerProfile.Upgrade.Tank || upgrade == PlayerProfile.Upgrade.Rocket;
+            int maxLevel = Economy.MaxOf(i);
+            labInfo[i].text = weapon && !PlayerProfile.IsOpen(upgrade) ? L.T("Yopiq")
+                : upgrade == PlayerProfile.Upgrade.Speed
                     ? "+" + Mathf.RoundToInt(level * PlayerProfile.SpeedStep * 100f) + "%"
-                : upgrade == PlayerProfile.Upgrade.StartHp ? "+" + level
-                : upgrade == PlayerProfile.Upgrade.Capacity ? "+" + PlayerProfile.CapacityBonus
+                : upgrade == PlayerProfile.Upgrade.StartHp ? (Economy.BaseSoldiers + level) + " / " + Economy.SoldierLimit
+                : upgrade == PlayerProfile.Upgrade.Capacity ? (Economy.BaseCapacity + PlayerProfile.CapacityBonus) + " / " + Economy.SoldierLimit
                 : PlayerProfile.DamageOf(upgrade == PlayerProfile.Upgrade.Tank
                     ? PlayerProfile.Weapon.Tank : PlayerProfile.Weapon.Rocket).ToString();
 
             for (int p = 0; p < Economy.MaxLevel; p++)
+            {
+                labPips[i, p].gameObject.SetActive(maxLevel == Economy.MaxLevel);
                 labPips[i, p].color = p < level ? UIKit.Gold : new Color(0f, 0f, 0f, 0.5f);
+            }
 
-            bool max = level >= PlayerProfile.MaxLevel;
-            bool open = PlayerProfile.IsOpen(upgrade);
-            bool price = open && !max;
+            bool max = level >= maxLevel;
+            bool price = !max;
             int cost = price ? PlayerProfile.PriceOf(upgrade) : 0;
 
-            UIKit.Skin(labButtons[i], max ? "btn_green" : open && PlayerProfile.Coins >= cost ? "btn_gold" : "btn_dark");
+            UIKit.Skin(labButtons[i], max ? "btn_green" : PlayerProfile.Coins >= cost ? "btn_gold" : "btn_dark");
             Text text = UIKit.TextOf(labButtons[i]);
-            text.text = max ? L.T("To'liq") : !open ? L.T("Yopiq") : Number(cost);
+            text.text = max ? L.T("To'liq") : Number(cost);
             UIKit.Stretch(text.rectTransform, price ? 80f : 24f, 8f, 24f, 8f);
             labCoins[i].SetActive(price);
             labButtons[i].interactable = !max;
@@ -88,11 +93,10 @@ public sealed partial class GameUI
 
     private async void OnBuyUpgrade(PlayerProfile.Upgrade upgrade)
     {
-        // yopiq yoki tanga yetmasa, sababi aytiladi
-        if (!PlayerProfile.IsOpen(upgrade))
+        // sig'im yoki tanga yetmasa, sababi aytiladi
+        if (!Economy.FitsCapacity((int)upgrade, PlayerProfile.Server.Levels))
         {
-            labNote.text = L.T(upgrade == PlayerProfile.Upgrade.Tank
-                ? "Avval askar kuchaytirishlarini to'ldiring" : "Avval tankni to'liq kuchaytiring");
+            labNote.text = L.T("Avval qal'a sig'imini oshiring");
             return;
         }
         if (PlayerProfile.Coins < PlayerProfile.PriceOf(upgrade))
